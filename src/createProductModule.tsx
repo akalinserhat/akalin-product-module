@@ -403,7 +403,7 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
     menuItems: [
       {
         id: 'urun-yonetimi-group',
-        label: 'Ürün ve Hizmet Yönetimi',
+        label: 'Ürün & Hizmetler',
         icon: React.createElement(Box, { size: 20 }),
         order,
         isDropdown: true,
