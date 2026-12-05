@@ -427,14 +427,6 @@ const UrunVeHizmetler: React.FC = () => {
         service={urunVeHizmetKartlariService}
         canDelete={(item: any) => urunVeHizmetKartlariService.canDelete(item?.id ?? item?.Id)}
         baseRoute="/urunVeHizmetler"
-        showBackButton={true}
-        onBack={() => {
-          if (window.history.state && window.history.state.idx > 0) {
-            navigate(-1);
-          } else {
-            navigate('/');
-          }
-        }}
         addNewText={t('Yeni Ürün/Hizmet')}
         onAddNew={handleAddNew}
         columns={columns}
