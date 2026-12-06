@@ -212,15 +212,33 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
+        path: '/kampanyalar/yeni/kural/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
         path: '/kampanyalar/yeni/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
         path: '/kampanyalar/yeni/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
@@ -242,15 +260,33 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/duzenle/:id/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/duzenle/:id/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
@@ -272,15 +308,33 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/:id/kural/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/:id/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/:id/kural/:kuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/:id/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {

@@ -12,28 +12,37 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BasitInput,
     IdOlusturucuInput,
     BaseWizardPage,
     WizardStep,
-    BasePopup,
     Modal,
-    KampanyaRuleViewPanel,
+    DataTable,
+    ActionMenu,
+    type Column,
     CurrencyInput,
+    YuzdelikInput,
+    TamsayiInput,
+    DateInput,
+    DateRangeInput,
+    BaseButton,
     BaseSwitch,
     FieldError,
     FiyatFarkiSecici,
     BaseDropdownSecici,
+    UrunSeciciModal,
     useAdminValidation
 } from '@akalin/ui';
 import toast from 'react-hot-toast';
 import { validateKampanya } from '../validators/kampanyaValidation';
 import { useMetadata } from '../context/MetadataContext';
-import { KampanyaDto, KampanyaGrupDto, KampanyaSecimItemDto } from '../dtos/KampanyalarDto';
+import { BshFiyatFarkiKampanyaGrubuDto, KampanyaDto, KampanyaGrupDto, KampanyaSecimItemDto } from '../dtos/KampanyalarDto';
 import { kampanyalarService } from '../services/KampanyalarService';
-import KampanyaKuralPopup from './KampanyaKuralPopup';
+import KampanyaKuralFormPage from './KampanyaKuralFormPage';
+import { getKampanyaKuralAlanlari, resolveKuralSeciliOgeler } from '../utils/kampanyaKuralAlanlari';
 import {
     Megaphone,
     Info,
@@ -43,6 +52,8 @@ import {
     Save,
     Layers,
     ShieldAlert,
+    Edit2,
+    Trash2,
     X
 } from 'lucide-react';
 
@@ -54,6 +65,8 @@ interface KampanyaKuralWizardProps {
     asTabs?: boolean;
     navigationMode?: 'wizard' | 'tabs';
     hideActionMenu?: boolean;
+    donemBaslangic?: string;
+    donemBitis?: string;
 }
 
 const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
@@ -63,7 +76,9 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     isEditMode,
     asTabs,
     navigationMode,
-    hideActionMenu: customHideActionMenu
+    hideActionMenu: customHideActionMenu,
+    donemBaslangic,
+    donemBitis
 }) => {
     const { t } = useTranslation();
     const { enums } = useMetadata();
@@ -74,6 +89,21 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const isTabMode = Boolean(asTabs !== undefined ? asTabs : (navigationMode ? navigationMode === 'tabs' : effectiveIsEditMode));
     const isWizardMode = !isTabMode;
     const shouldHideActionMenu = customHideActionMenu !== undefined ? customHideActionMenu : isWizardMode;
+
+    const resolveInitialIndirimTuru = (k?: Partial<KampanyaDto>) => {
+        if (k?.indirimTuru !== undefined) return k.indirimTuru;
+        if (k?.aksiyonTipi && [1, 2, 3, 5, 6].includes(k.aksiyonTipi)) return k.aksiyonTipi;
+        return 2;
+    };
+
+    const resolveInitialHakedisTuru = (k?: Partial<KampanyaDto>) => {
+        if (k?.hakedisTuru !== undefined) return k.hakedisTuru;
+        if (k?.fiyatFarkiBelgesiId) return 3;
+        if (k?.firmaHakEdisOrani && k.firmaHakEdisOrani > 0) return 1;
+        if (k?.firmaHakEdisTutari && k.firmaHakEdisTutari > 0) return 2;
+        if (k?.aksiyonTipi === 4) return 3;
+        return undefined;
+    };
 
     const [localKampanya, setLocalKampanya] = useState<Partial<KampanyaDto>>({
         kodu: kampanya?.kodu || '',
@@ -87,13 +117,29 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         birlestirilebilirKampanyaIdleri: kampanya?.birlestirilebilirKampanyaIdleri || [],
         birlestirilemezKampanyaIdleri: kampanya?.birlestirilemezKampanyaIdleri || [],
         toplamAdetSiniri: kampanya?.toplamAdetSiniri,
+        hakedisSonTarihi: kampanya?.hakedisSonTarihi ? kampanya.hakedisSonTarihi.substring(0, 10) : '',
+        baslangicTarihi: kampanya?.baslangicTarihi ? kampanya.baslangicTarihi.substring(0, 10) : '',
+        bitisTarihi: kampanya?.bitisTarihi ? kampanya.bitisTarihi.substring(0, 10) : '',
+        hakedisYontemi: kampanya?.hakedisYontemi,
+        aktivasyonTuru: kampanya?.aktivasyonTuru || 1,
+        aktivasyonAciklamasi: kampanya?.aktivasyonAciklamasi || '',
+        ayniFaturaZorunluMu: kampanya?.ayniFaturaZorunluMu ?? false,
+        ayrilmisKalemTuketirMi: kampanya?.ayrilmisKalemTuketirMi ?? false,
+        hediyeKargoSorumlusu: kampanya?.hediyeKargoSorumlusu || 1,
+        hediyeAdayUrunKodlariJson: kampanya?.hediyeAdayUrunKodlariJson || '',
+        fiyatFarkiBelgesiId: kampanya?.fiyatFarkiBelgesiId,
+        fiyatFarkiKampanyaIsmi: kampanya?.fiyatFarkiKampanyaIsmi || '',
         cariKatilimZamanAraligi: kampanya?.cariKatilimZamanAraligi || 5, // Varsayılan: Kampanya Süresince
-        cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 3,     // Varsayılan: Sınırsız
-        indirimTuru: kampanya?.indirimTuru !== undefined ? kampanya.indirimTuru : (kampanya?.aksiyonTipi === 1 || kampanya?.aksiyonTipi === 2 ? kampanya.aksiyonTipi : 2),
-        kdvDahilMi: kampanya?.kdvDahilMi ?? false,
-        firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? false,
+        cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 1,     // Varsayılan: Tek Sefer (BSH standardı)
+        indirimTuru: resolveInitialIndirimTuru(kampanya),
+        hakedisTuru: resolveInitialHakedisTuru(kampanya),
+        kdvDahilMi: kampanya?.kdvDahilMi ?? true,
+        firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true,
         ...(kampanya || {})
     });
+
+    const [ffKampanyaGruplari, setFfKampanyaGruplari] = useState<BshFiyatFarkiKampanyaGrubuDto[]>([]);
+    const [isHediyeUrunModalOpen, setIsHediyeUrunModalOpen] = useState(false);
 
     const [kampanyaGruplari, setKampanyaGruplari] = useState<KampanyaGrupDto[]>([]);
     const [secimListesi, setSecimListesi] = useState<KampanyaSecimItemDto[]>([]);
@@ -106,15 +152,66 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const [customGrupTekilMi, setCustomGrupTekilMi] = useState(true);
     const [isAddingGrup, setIsAddingGrup] = useState(false);
 
+    const location = useLocation();
+    const isUrunSecimRoute = location.pathname.endsWith('/urun-secim');
     const [isKuralPopupOpen, setIsKuralPopupOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<any>(null);
     const [isIndirimActive, setIsIndirimActive] = useState<boolean>(
         kampanya?.indirimTuru !== undefined
             ? !!kampanya?.indirimTuru
-            : (kampanya?.aksiyonTipi ? (kampanya.aksiyonTipi === 1 || kampanya.aksiyonTipi === 2) : true)
+            : (kampanya?.aksiyonTipi ? [1, 2, 3, 5, 6].includes(kampanya.aksiyonTipi) : true)
     );
-    const [isHakedisActive, setIsHakedisActive] = useState<boolean>(!!kampanya?.hakedisTuru);
+    const [isHakedisActive, setIsHakedisActive] = useState<boolean>(
+        Boolean(resolveInitialHakedisTuru(kampanya))
+    );
     const { errors, clearError, validate } = useAdminValidation();
+
+    const hakedisYontemiOptions = useMemo(() => [
+        { id: '', label: t('kampanya_belge_varsayilani', 'Belirtilmedi') },
+        ...(enums?.KampanyaHakedisYontemi || [
+            { value: 1, label: 'Montaj / Nakliye Adedi' },
+            { value: 2, label: 'Diva Hemen Teslim Fatura' },
+            { value: 3, label: 'Diva Hemen Teslim Bildirim' }
+        ]).map((e: any) => ({
+            id: e.value.toString(),
+            label: t(e.label) || e.label
+        }))
+    ], [enums?.KampanyaHakedisYontemi, t]);
+
+    const aktivasyonTuruOptions = useMemo(() => (enums?.KampanyaAktivasyonTuru || [
+        { value: 1, label: 'Otomatik (Koşul Sağlandığında)' },
+        { value: 2, label: 'Manuel Onay / Takas Şartlı' },
+        { value: 3, label: 'Kupon / e-Devlet Kodu İle' }
+    ]).map((e: any) => ({
+        id: e.value.toString(),
+        label: t(e.label) || e.label
+    })), [enums?.KampanyaAktivasyonTuru, t]);
+
+    const hediyeKargoOptions = useMemo(() => (enums?.HediyeKargoSorumlusu || [
+        { value: 1, label: 'Bayi Stokundan Teslim' },
+        { value: 2, label: 'Üretici Doğrudan Kargolar (Stok Düşmez)' }
+    ]).map((e: any) => ({
+        id: e.value.toString(),
+        label: t(e.label) || e.label
+    })), [enums?.HediyeKargoSorumlusu, t]);
+
+    const ffKampanyaIsmiOptions = useMemo(() => [
+        { id: '', label: t('kampanya_ff_tum_tablolar', 'Tüm Fiyat Farkı Satırları (Filtresiz)') },
+        ...ffKampanyaGruplari.map(g => ({
+            id: g.kampanyaIsmi,
+            label: `${g.kampanyaIsmi} (${g.satirSayisi} ${t('kampanya_model', 'model')})`
+        }))
+    ], [ffKampanyaGruplari, t]);
+
+    useEffect(() => {
+        if (localKampanya.fiyatFarkiBelgesiId) {
+            kampanyalarService.getFiyatFarkiKampanyaIsimleri(Number(localKampanya.fiyatFarkiBelgesiId))
+                .then(res => setFfKampanyaGruplari(res || []))
+                .catch(() => setFfKampanyaGruplari([]));
+        } else {
+            setFfKampanyaGruplari([]);
+        }
+    }, [localKampanya.fiyatFarkiBelgesiId]);
 
     const katilimSiniriOptions = useMemo(() => (enums?.CariKatilimSiniriTuru || [
         { value: 3, label: 'Sınırsız' },
@@ -150,9 +247,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
     const cakismaStratejisiOptions = useMemo(() => [
         { id: '1', label: t('auto_cakisma_1', 'Müşteri Lehine (En yüksek toplam indirim)') },
-        { id: '2', label: t('auto_cakisma_2', 'Firma Lehine (Firma kârını koruyan en düşük indirim)') },
-        { id: '3', label: t('auto_cakisma_3', 'Öncelik Sırasına Göre (Öncelik puanı üstün olan)') },
-        { id: '4', label: t('auto_cakisma_4', 'Kullanıcı / Kasiyer Seçimi (Manuel seçim)') }
+        { id: '2', label: t('auto_cakisma_2', 'Firma Lehine (Firma kârını koruyan en düşük indirim)') }
     ], [t]);
 
     const matrahTuruOptions = useMemo(() => [
@@ -284,11 +379,24 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             birlestirilebilirKampanyaIdleri: kampanya?.birlestirilebilirKampanyaIdleri || [],
             birlestirilemezKampanyaIdleri: kampanya?.birlestirilemezKampanyaIdleri || [],
             toplamAdetSiniri: kampanya?.toplamAdetSiniri,
+            hakedisSonTarihi: kampanya?.hakedisSonTarihi ? kampanya.hakedisSonTarihi.substring(0, 10) : '',
+            baslangicTarihi: kampanya?.baslangicTarihi ? kampanya.baslangicTarihi.substring(0, 10) : '',
+            bitisTarihi: kampanya?.bitisTarihi ? kampanya.bitisTarihi.substring(0, 10) : '',
+            hakedisYontemi: kampanya?.hakedisYontemi,
+            aktivasyonTuru: kampanya?.aktivasyonTuru || 1,
+            aktivasyonAciklamasi: kampanya?.aktivasyonAciklamasi || '',
+            ayniFaturaZorunluMu: kampanya?.ayniFaturaZorunluMu ?? false,
+            ayrilmisKalemTuketirMi: kampanya?.ayrilmisKalemTuketirMi ?? false,
+            hediyeKargoSorumlusu: kampanya?.hediyeKargoSorumlusu || 1,
+            hediyeAdayUrunKodlariJson: kampanya?.hediyeAdayUrunKodlariJson || '',
+            fiyatFarkiBelgesiId: kampanya?.fiyatFarkiBelgesiId,
+            fiyatFarkiKampanyaIsmi: kampanya?.fiyatFarkiKampanyaIsmi || '',
             cariKatilimZamanAraligi: kampanya?.cariKatilimZamanAraligi || 5,
-            cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 3,
-            indirimTuru: kampanya?.indirimTuru !== undefined ? kampanya.indirimTuru : (kampanya?.aksiyonTipi === 1 || kampanya?.aksiyonTipi === 2 ? kampanya.aksiyonTipi : 2),
-            kdvDahilMi: kampanya?.kdvDahilMi ?? false,
-            firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? false,
+            cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 1,
+            indirimTuru: resolveInitialIndirimTuru(kampanya),
+            hakedisTuru: resolveInitialHakedisTuru(kampanya),
+            kdvDahilMi: kampanya?.kdvDahilMi ?? true,
+            firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true,
             ...(kampanya || {})
         });
 
@@ -296,41 +404,9 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             const rulesToFetch = kampanya.kurallar.filter((r: any) => r.kuralDegeri && (!r._selectedItems || r._selectedItems.length === 0));
 
             if (rulesToFetch.length > 0) {
-                const token = localStorage.getItem('token') || sessionStorage.getItem('token');
                 const fetchPromises = rulesToFetch.map(async (r: any) => {
-                    const ids = r.kuralDegeri.split(',').map((id: string) => id.trim()).filter((id: string) => id);
-                    if (ids.length === 0) return r;
-
-                    let basePath = '';
-                    switch (Number(r.kuralAlani)) {
-                        case 1: basePath = '/api/UrunVeHizmetKartlari'; break;
-                        case 2: basePath = '/api/UrunVeHizmetGruplari'; break;
-                        case 9: basePath = '/api/OzellikTanimlari'; break;
-                    }
-
-                    const resolvedItems = await Promise.all(ids.map(async (id: string) => {
-                        if (!/^\d+$/.test(id)) {
-                            return { id, name: id };
-                        }
-
-                        if (basePath) {
-                            try {
-                                const res = await fetch(`${basePath}/${id}`, {
-                                    headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) }
-                                });
-                                if (res.ok) {
-                                    const item = await res.json();
-                                    return {
-                                        id: item.id,
-                                        name: item.ad || item.Ad || item.tanim || item.Tanim || item.adi || item.Adi || `Kayıt #${item.id}`
-                                    };
-                                }
-                            } catch { }
-                        }
-                        return { id, name: `Kayıt #${id}` };
-                    }));
-
-                    return { ...r, _selectedItems: resolvedItems };
+                    const resolvedItems = await resolveKuralSeciliOgeler(r.kuralAlani, r.kuralDegeri);
+                    return resolvedItems.length > 0 ? { ...r, _selectedItems: resolvedItems } : r;
                 });
 
                 Promise.all(fetchPromises).then(updatedRules => {
@@ -371,11 +447,10 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     }, [localKampanya.kurallar]);
 
     const getKuralAlaniAdi = useCallback((val: number) => {
-        if (val === 2) return t('Ürün Grubu');
-        if (val === 1) return t('Ürün Açıklama');
-        if (val === 9) return t('Ürün Özelliği');
+        const tanim = getKampanyaKuralAlanlari().find((a) => a.id === Number(val));
+        if (tanim) return t(tanim.label);
         if (val === 6) return t('Sepet Toplamı');
-        if (val === 8) return t('Marka');
+        if (val === 7) return t('Ödeme Türü');
         return String(val);
     }, [t]);
 
@@ -383,10 +458,14 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         if (val === 1) return t('Eşittir');
         if (val === 2) return t('Eşit Değildir');
         if (val === 3) return t('Büyüktür');
+        if (val === 4) return t('Küçüktür');
         if (val === 5) return t('Büyük Eşittir');
+        if (val === 6) return t('Küçük Eşittir');
         if (val === 7) return t('Tümünü İçerir (Her Birinden)');
-        if (val === 9) return t('Herhangi Birini İçerir (Toplamda)');
         if (val === 8) return t('İçermez');
+        if (val === 9) return t('Herhangi Birini İçerir (Toplamda)');
+        if (val === 10) return t('Her Biri İçin (Satır/Adet Başına)');
+        if (val === 11) return t('kampanya_operator_farkli_grup', 'Farklı Gruplardan En Az N Adet');
         return String(val);
     }, [t]);
 
@@ -399,6 +478,105 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         if (items.length <= 3) return items.join(', ');
         return `${items.length} Model (${items.slice(0, 2).join(', ')}...)`;
     }, []);
+
+    const kuralColumns: Column<any>[] = useMemo(() => [
+        {
+            id: 'slotNo',
+            header: t('kampanya_slot', 'Slot'),
+            width: '150px',
+            sortable: true,
+            accessor: 'slotNo',
+            render: (rule: any) => {
+                const slotNo = rule.slotNo && rule.slotNo > 0 ? rule.slotNo : 1;
+                const slotEtiketi = rule.slotAdi
+                    ? `${t('kampanya_slot', 'Slot')} ${slotNo}: ${rule.slotAdi}`
+                    : `${t('kampanya_slot', 'Slot')} ${slotNo}`;
+                return (
+                    <div className="flex items-center gap-6 flex-wrap">
+                        <span className="badge-secondary text-12 font-medium">{slotEtiketi}</span>
+                        {rule.grupId && (
+                            <span className="chip-warning text-11 font-medium">
+                                {t('kampanya_veya_dali', 'VEYA Dalı')}
+                            </span>
+                        )}
+                    </div>
+                );
+            }
+        },
+        {
+            id: 'kuralAlani',
+            header: t('Kural Alanı'),
+            width: '170px',
+            sortable: true,
+            accessor: 'kuralAlani',
+            render: (rule: any) => (
+                <span className="text-primary font-semibold text-13">
+                    {getKuralAlaniAdi(rule.kuralAlani)}
+                </span>
+            )
+        },
+        {
+            id: 'kuralOperatoru',
+            header: t('Operatör'),
+            width: '180px',
+            sortable: true,
+            accessor: 'kuralOperatoru',
+            render: (rule: any) => {
+                const isExclude = rule.kuralOperatoru === 8 || rule.kuralOperatoru === 2;
+                return (
+                    <span className={`${isExclude ? 'chip-danger' : 'chip-primary'} text-12 font-medium`}>
+                        {getOperatorAdi(rule.kuralOperatoru)}
+                    </span>
+                );
+            }
+        },
+        {
+            id: 'gerekliMiktar',
+            header: t('kampanya_min_adet', 'Min. Adet'),
+            width: '90px',
+            align: 'center',
+            sortable: true,
+            accessor: 'gerekliMiktar',
+            render: (rule: any) => (
+                <span className="badge-secondary text-12 font-medium">
+                    {rule.gerekliMiktar && rule.gerekliMiktar > 0 ? rule.gerekliMiktar : 1}
+                </span>
+            )
+        },
+        {
+            id: 'deger',
+            header: t('kampanya_deger', 'Değer'),
+            minWidth: '220px',
+            render: (rule: any) => (
+                <span className="text-13 text-primary">
+                    {getDeger(rule)}
+                </span>
+            )
+        },
+        {
+            id: 'actions',
+            header: t('İşlemler'),
+            width: '70px',
+            align: 'right',
+            render: (rule: any) => (
+                <ActionMenu
+                    actions={[
+                        {
+                            label: t('auto_duzenle', 'Düzenle'),
+                            icon: <Edit2 size={16} />,
+                            onClick: () => { setEditingRule(rule); setIsKuralPopupOpen(true); }
+                        },
+                        {
+                            label: t('auto_sil', 'Sil'),
+                            icon: <Trash2 size={16} />,
+                            onClick: () => deleteRule(rule._uid),
+                            danger: true
+                        }
+                    ]}
+                />
+            )
+        }
+    ], [t, getKuralAlaniAdi, getOperatorAdi, getDeger, deleteRule]);
 
     const getKatilimOzetMetni = useCallback(() => {
         const periyotId = localKampanya.cariKatilimZamanAraligi || 5;
@@ -487,9 +665,6 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 stepErrors.birlestirilemezKampanyaIdleri = t('auto_blacklist_en_az_bir_secim', 'Seçilenler hariç birleştirilebilir kuralı için hariç tutulacak en az bir kampanya seçmelisiniz.');
             }
         }
-        if (localKampanya.oncelik !== undefined && (Number(localKampanya.oncelik) < 1 || Number(localKampanya.oncelik) > 100)) {
-            stepErrors.oncelik = t('auto_oncelik_araligi_hata', 'Öncelik değeri 1 ile 100 arasında olmalıdır.');
-        }
         if (localKampanya.maksimumToplamIskontoOrani !== undefined && localKampanya.maksimumToplamIskontoOrani !== null && String(localKampanya.maksimumToplamIskontoOrani) !== '') {
             const oran = Number(localKampanya.maksimumToplamIskontoOrani);
             if (oran < 0 || oran > 100) {
@@ -506,10 +681,9 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
         clearError('birlestirilebilirKampanyaIdleri');
         clearError('birlestirilemezKampanyaIdleri');
-        clearError('oncelik');
         clearError('maksimumToplamIskontoOrani');
         return true;
-    }, [localKampanya.birlesmeKurali, localKampanya.birlestirilebilirKampanyaIdleri, localKampanya.birlestirilemezKampanyaIdleri, localKampanya.oncelik, localKampanya.maksimumToplamIskontoOrani, validate, clearError, t]);
+    }, [localKampanya.birlesmeKurali, localKampanya.birlestirilebilirKampanyaIdleri, localKampanya.birlestirilemezKampanyaIdleri, localKampanya.maksimumToplamIskontoOrani, validate, clearError, t]);
 
     // Adım 3 Doğrulama Kontrolü (Cari Katılım Koşulları)
     const validateStep2 = useCallback(() => {
@@ -536,42 +710,19 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
     // Adım 5 Doğrulama Kontrolü (Avantajlar ve Aksiyonlar)
     const validateStep4 = useCallback(() => {
-        if (!isIndirimActive && !isHakedisActive) {
-            toast.error(t('İndirim veya Hakedişten en az birini aktif etmelisiniz.'));
+        const allErrors = validateKampanya(localKampanya, isIndirimActive, isHakedisActive, t);
+        const step4Keys = ['indirimHakedis', 'indirimTuru', 'aksiyonDegeri', 'hediyeUrunVeHizmetKartiId', 'hakedisTuru', 'fiyatFarkiBelgesiId', 'firmaHakEdisOrani', 'firmaHakEdisTutari'];
+        const step4Errors: Record<string, string> = {};
+        for (const key of step4Keys) {
+            if (allErrors[key]) step4Errors[key] = allErrors[key];
+        }
+        if (Object.keys(step4Errors).length > 0) {
+            validate(() => step4Errors, localKampanya);
+            toast.error(Object.values(step4Errors)[0]);
             return false;
         }
-
-        if (isIndirimActive) {
-            if (!localKampanya.indirimTuru) {
-                toast.error(t('İndirim türü seçmelisiniz.'));
-                return false;
-            }
-            if (!localKampanya.aksiyonDegeri || Number(localKampanya.aksiyonDegeri) <= 0) {
-                toast.error(t('Lütfen geçerli bir indirim değeri giriniz.'));
-                return false;
-            }
-        }
-
-        if (isHakedisActive) {
-            if (!localKampanya.hakedisTuru) {
-                toast.error(t('Hakediş türü seçmelisiniz.'));
-                return false;
-            }
-            if (localKampanya.hakedisTuru === 3) {
-                if (!localKampanya.fiyatFarkiBelgesiId) {
-                    toast.error(t('Lütfen bir fiyat farkı belgesi seçiniz.'));
-                    return false;
-                }
-            } else {
-                if (!localKampanya.firmaHakEdisTutari || Number(localKampanya.firmaHakEdisTutari) <= 0) {
-                    toast.error(t('Lütfen geçerli bir hakediş tutarı veya oranı giriniz.'));
-                    return false;
-                }
-            }
-        }
-
         return true;
-    }, [isIndirimActive, isHakedisActive, localKampanya.indirimTuru, localKampanya.aksiyonDegeri, localKampanya.hakedisTuru, localKampanya.fiyatFarkiBelgesiId, localKampanya.firmaHakEdisTutari, t]);
+    }, [isIndirimActive, isHakedisActive, localKampanya, validate, t]);
 
     const handleSaveAction = useCallback(async () => {
         const isValid = validate((data) => validateKampanya(data, isIndirimActive, isHakedisActive, t), localKampanya);
@@ -583,8 +734,15 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
         const cleanedRules = (localKampanya.kurallar || []).map((r: any) => {
             const { _uid, _selectedItems, ...rest } = r;
-            return rest;
+            return {
+                ...rest,
+                slotNo: rest.slotNo && Number(rest.slotNo) > 0 ? Number(rest.slotNo) : 1,
+                slotAdi: rest.slotAdi?.trim() || undefined
+            };
         });
+
+        const hakedisTuru = Number(localKampanya.hakedisTuru || 0);
+        const indirimTuru = Number(localKampanya.indirimTuru || 2);
 
         const finalKampanya: Partial<KampanyaDto> = {
             ...localKampanya,
@@ -599,33 +757,68 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             birlestirilebilirKampanyaIdleri: localKampanya.birlesmeKurali === 5 ? (localKampanya.birlestirilebilirKampanyaIdleri || []) : [],
             birlestirilemezKampanyaIdleri: localKampanya.birlesmeKurali === 6 ? (localKampanya.birlestirilemezKampanyaIdleri || []) : [],
             toplamAdetSiniri: localKampanya.toplamAdetSiniri,
+            hakedisSonTarihi: localKampanya.hakedisSonTarihi || undefined,
+            baslangicTarihi: localKampanya.baslangicTarihi || undefined,
+            bitisTarihi: localKampanya.bitisTarihi || undefined,
+            hakedisYontemi: localKampanya.hakedisYontemi ? Number(localKampanya.hakedisYontemi) : undefined,
+            aktivasyonTuru: localKampanya.aktivasyonTuru ? Number(localKampanya.aktivasyonTuru) : 1,
+            aktivasyonAciklamasi: localKampanya.aktivasyonAciklamasi?.trim() || undefined,
+            ayniFaturaZorunluMu: Boolean(localKampanya.ayniFaturaZorunluMu),
+            ayrilmisKalemTuketirMi: Boolean(localKampanya.ayrilmisKalemTuketirMi),
             kurallar: cleanedRules,
             cariKatilimZamanAraligi: localKampanya.cariKatilimZamanAraligi || 5,
             cariKatilimPeriyotSuresiGun: localKampanya.cariKatilimZamanAraligi === 6 ? localKampanya.cariKatilimPeriyotSuresiGun : undefined,
-            cariKatilimSiniriTuru: localKampanya.cariKatilimSiniriTuru || 3,
+            cariKatilimSiniriTuru: localKampanya.cariKatilimSiniriTuru || 1,
             cariKatilimSayisi: localKampanya.cariKatilimSiniriTuru === 2 ? localKampanya.cariKatilimSayisi : (localKampanya.cariKatilimSiniriTuru === 1 ? 1 : undefined),
-            kdvDahilMi: isIndirimActive && localKampanya.indirimTuru === 2 ? (localKampanya.kdvDahilMi ?? false) : false,
-            firmaHakEdisKdvDahilMi: isHakedisActive && localKampanya.hakedisTuru === 2 ? (localKampanya.firmaHakEdisKdvDahilMi ?? false) : false
+            kdvDahilMi: isIndirimActive && (indirimTuru === 2 || indirimTuru === 5) ? (localKampanya.kdvDahilMi ?? true) : false,
+            hediyeKargoSorumlusu: localKampanya.hediyeKargoSorumlusu ? Number(localKampanya.hediyeKargoSorumlusu) : 1,
+            firmaHakEdisKdvDahilMi: isHakedisActive && hakedisTuru === 2 ? (localKampanya.firmaHakEdisKdvDahilMi ?? true) : false
         };
 
         if (!isIndirimActive) {
             finalKampanya.indirimTuru = undefined;
             finalKampanya.aksiyonDegeri = undefined;
+            finalKampanya.hediyeUrunVeHizmetKartiId = undefined;
+            finalKampanya.hediyeAdayUrunKodlariJson = undefined;
             finalKampanya.kdvDahilMi = false;
-        }
-        if (!isHakedisActive) {
-            finalKampanya.hakedisTuru = undefined;
-            finalKampanya.firmaHakEdisTutari = undefined;
-            finalKampanya.fiyatFarkiBelgesiId = undefined;
-            finalKampanya.firmaHakEdisKdvDahilMi = false;
+        } else {
+            finalKampanya.aksiyonTipi = indirimTuru;
+            if (indirimTuru === 3) {
+                finalKampanya.aksiyonDegeri = undefined;
+            }
+            if (indirimTuru === 6) {
+                finalKampanya.aksiyonDegeri = 0;
+            }
         }
 
-        if (isIndirimActive) {
-            finalKampanya.aksiyonTipi = finalKampanya.indirimTuru;
-        } else if (isHakedisActive) {
-            finalKampanya.aksiyonTipi = 4; // HakedisTutar
+        if (!isHakedisActive) {
+            finalKampanya.hakedisTuru = undefined;
+            finalKampanya.firmaHakEdisOrani = undefined;
+            finalKampanya.firmaHakEdisTutari = undefined;
+            finalKampanya.fiyatFarkiBelgesiId = undefined;
+            finalKampanya.fiyatFarkiKampanyaIsmi = undefined;
+            finalKampanya.firmaHakEdisKdvDahilMi = false;
         } else {
-            finalKampanya.aksiyonTipi = undefined;
+            if (hakedisTuru === 1) {
+                finalKampanya.firmaHakEdisOrani = Number(localKampanya.firmaHakEdisOrani || 0);
+                finalKampanya.firmaHakEdisTutari = undefined;
+                finalKampanya.fiyatFarkiBelgesiId = undefined;
+                finalKampanya.fiyatFarkiKampanyaIsmi = undefined;
+            } else if (hakedisTuru === 2) {
+                finalKampanya.firmaHakEdisTutari = Number(localKampanya.firmaHakEdisTutari || 0);
+                finalKampanya.firmaHakEdisOrani = undefined;
+                finalKampanya.fiyatFarkiBelgesiId = undefined;
+                finalKampanya.fiyatFarkiKampanyaIsmi = undefined;
+            } else if (hakedisTuru === 3) {
+                finalKampanya.fiyatFarkiBelgesiId = localKampanya.fiyatFarkiBelgesiId ? Number(localKampanya.fiyatFarkiBelgesiId) : undefined;
+                finalKampanya.fiyatFarkiKampanyaIsmi = localKampanya.fiyatFarkiKampanyaIsmi?.trim() || undefined;
+                finalKampanya.firmaHakEdisOrani = undefined;
+                finalKampanya.firmaHakEdisTutari = undefined;
+            }
+        }
+
+        if (!isIndirimActive && isHakedisActive) {
+            finalKampanya.aksiyonTipi = 4; // HakedisTutar
         }
 
         onSave(finalKampanya);
@@ -644,6 +837,21 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const wizardHeaderTitle = localKampanya.adi?.trim()
         ? localKampanya.adi.trim()
         : t('auto_kampanya_detayi', 'Kampanya Kuralları ve Detaylar');
+
+    if (isKuralPopupOpen || isUrunSecimRoute) {
+        return (
+            <KampanyaKuralFormPage
+                initialData={editingRule}
+                existingRules={(localKampanya.kurallar || []) as any[]}
+                kampanyaAdi={localKampanya.adi || localKampanya.kodu}
+                onSave={handleSaveRule}
+                onCancel={() => {
+                    setIsKuralPopupOpen(false);
+                    setEditingRule(null);
+                }}
+            />
+        );
+    }
 
     return (
         <>
@@ -675,7 +883,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 className={isTabMode ? 'wizard-hide-footer' : ''}
                 size="xl"
                 asForm={true}
-                persistStep={false}
+                persistStep={true}
+                storageKey={`kampanya_kural_step_${typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : 'default'}`}
                 asTabs={isTabMode}
             >
                 {/* 1. ADIM: Genel Kampanya Bilgileri */}
@@ -729,25 +938,9 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                             </div>
 
                             <div>
-                                <div className="flex items-center justify-between mb-4">
-                                    <label className="form-field-label m-0">
-                                        {t('auto_kampanya_grubu', 'Kampanya Grubu / Ailesi')}
-                                    </label>
-                                    <button
-                                        type="button"
-                                        className="btn btn-secondary btn-xs flex items-center gap-4 text-11"
-                                        onClick={() => {
-                                            setCustomGrupAdi('');
-                                            setCustomGrupKodu('');
-                                            setCustomGrupTekilMi(true);
-                                            setIsCustomGrupModalOpen(true);
-                                        }}
-                                        title={t('auto_yeni_ozel_grup_olustur', 'Yeni Özel Grup Oluştur')}
-                                    >
-                                        <Plus size={12} className="text-primary" />
-                                        <span>{t('auto_ozel_grup_ekle', 'Özel Grup Ekle')}</span>
-                                    </button>
-                                </div>
+                                <label className="form-field-label">
+                                    {t('auto_kampanya_grubu', 'Kampanya Grubu / Ailesi')}
+                                </label>
                                 <BaseDropdownSecici
                                     value={localKampanya.kampanyaGrupId?.toString() || ''}
                                     onChange={(id: string) => {
@@ -768,40 +961,113 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                         }
                                     }}
                                 />
-                                <div className="text-secondary text-11 pt-4 leading-normal">
-                                    {t('auto_kampanya_grubu_yardim', 'Aynı gruptaki paket kampanyalarından sepette yalnızca en avantajlı olan uygulanır. Tekil indirimler için \'Grup Yok\' seçebilirsiniz.')}
-                                </div>
                             </div>
 
                             <div>
                                 <label className="form-field-label">
                                     {t('auto_toplam_adet_siniri', 'Toplam Kampanya Kotası / Adet Sınırı')}
                                 </label>
-                                <input
-                                    type="number"
-                                    className="form-input w-full"
-                                    value={localKampanya.toplamAdetSiniri ?? ''}
+                                <TamsayiInput
+                                    value={localKampanya.toplamAdetSiniri}
                                     onChange={(e) => {
-                                        const val = e.target.value ? parseInt(e.target.value) : undefined;
+                                        const val = e.target.value ? Number(e.target.value) : undefined;
                                         setLocalKampanya({ ...localKampanya, toplamAdetSiniri: val });
                                     }}
                                     placeholder={t('auto_sinirsiz_kota_placeholder', 'Sınırsız (Kota sınırı yoksa boş bırakın)')}
-                                    min="1"
+                                    className="w-full"
                                 />
                             </div>
+
+                            <div>
+                                <label className="form-field-label">
+                                    {t('kampanya_hakedis_son_tarihi', 'Kampanya Hakediş Son Tarihi (Opsiyonel)')}
+                                </label>
+                                <DateInput
+                                    value={localKampanya.hakedisSonTarihi || ''}
+                                    onChange={(e: any) => {
+                                        const val = e?.target?.value ?? '';
+                                        setLocalKampanya({ ...localKampanya, hakedisSonTarihi: val });
+                                    }}
+                                    className="form-input w-full"
+                                />
+                                <div className="text-secondary text-11 pt-4">
+                                    {t('kampanya_hakedis_son_tarihi_yardim', 'Fırsat ürünleri veya KEA gibi farklı son tarihe sahip kampanyalar için (boşsa belge tarihini miras alır).')}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="form-field-label">
+                                    {t('kampanya_ozel_gecerlilik_tarihi', 'Özel Geçerlilik Tarih Aralığı (Opsiyonel)')}
+                                </label>
+                                <DateRangeInput
+                                    baslangicTarihi={localKampanya.baslangicTarihi || ''}
+                                    bitisTarihi={localKampanya.bitisTarihi || ''}
+                                    onChange={(start, end) => {
+                                        setLocalKampanya({ ...localKampanya, baslangicTarihi: start, bitisTarihi: end });
+                                    }}
+                                />
+                                <div className="text-secondary text-11 pt-4">
+                                    {t('kampanya_ozel_gecerlilik_yardim', 'Belge döneminden daha kısa süreli kampanyalar için (örn: 3 günlük Klima kampanyası).')}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="form-field-label">
+                                    {t('kampanya_hakedis_yontemi', 'Hakediş Ödeme / Hesaplama Yöntemi')}
+                                </label>
+                                <BaseDropdownSecici
+                                    value={localKampanya.hakedisYontemi?.toString() || ''}
+                                    onChange={(id: string) => {
+                                        setLocalKampanya({ ...localKampanya, hakedisYontemi: id ? parseInt(id) : undefined });
+                                    }}
+                                    options={hakedisYontemiOptions}
+                                    placeholder={t('kampanya_hakedis_yontemi_sec', 'Hakediş Yöntemi Seçiniz')}
+                                    clearable={true}
+                                />
+                            </div>
+
+                            <div>
+                                <label className="form-field-label">
+                                    {t('kampanya_aktivasyon_turu', 'Satış Aktivasyon Türü')}
+                                </label>
+                                <BaseDropdownSecici
+                                    value={(localKampanya.aktivasyonTuru || 1).toString()}
+                                    onChange={(id: string) => {
+                                        setLocalKampanya({ ...localKampanya, aktivasyonTuru: parseInt(id) || 1 });
+                                    }}
+                                    options={aktivasyonTuruOptions}
+                                    placeholder={t('kampanya_aktivasyon_turu_sec', 'Aktivasyon Türü Seçiniz')}
+                                />
+                                <div className="text-secondary text-11 pt-4">
+                                    {t('kampanya_aktivasyon_turu_yardim', 'Aile Bakanlığı (e-Devlet kupon kodu) ve Eskiyi Getir (takas) gibi kampanyaları otomatik satıştan izole eder.')}
+                                </div>
+                            </div>
+
+                            {(localKampanya.aktivasyonTuru || 1) !== 1 && (
+                                <div className="col-span-full">
+                                    <label className="form-field-label">
+                                        {t('kampanya_aktivasyon_aciklamasi', 'Aktivasyon / Plasiyer Şart Açıklaması')}
+                                    </label>
+                                    <BasitInput
+                                        value={localKampanya.aktivasyonAciklamasi || ''}
+                                        onChange={(e) => setLocalKampanya({ ...localKampanya, aktivasyonAciklamasi: e.target.value })}
+                                        placeholder={t('kampanya_aktivasyon_aciklamasi_placeholder', 'Örn: e-Devlet tek kullanımlık indirim kodu veya AEEE Atık Cihaz Teslim Formu gereklidir.')}
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
                 </WizardStep>
 
-                {/* 2. ADIM: Birleşim & Öncelik Matrisi */}
+                {/* 2. ADIM: Birleşim & Strateji */}
                 <WizardStep
                     id="birlesim-kurallari"
-                    title={t('auto_birlesim_ve_oncelik', 'Birleşim & Öncelik')}
+                    title={t('auto_birlesim_ve_strateji', 'Birleşim & Strateji')}
                     onValidate={validateStepBirlesim}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-20">
                         <div className="text-secondary text-13">
-                            {t('auto_birlesim_ve_oncelik_aciklama', 'Kampanyanın diğer kampanyalarla birleşme serbestliğini, izinli/yasaklı ilişkilerini, uygulama önceliğini ve kâr marjı korumasını belirleyiniz.')}
+                            {t('auto_birlesim_ve_strateji_aciklama', 'Kampanyanın diğer kampanyalarla birleşme serbestliğini, izinli/yasaklı ilişkilerini, çakışma çözüm stratejisini ve kâr marjı korumasını belirleyiniz.')}
                         </div>
 
                         <div className="flex flex-col gap-16">
@@ -845,7 +1111,22 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                             {localKampanya.birlestirilebilirKampanyaIdleri!.map(cid => {
                                                 const found = secimListesi.find(x => x.id === cid);
                                                 const label = found ? `[${found.kodu}] ${found.adi}` : `ID: ${cid}`;
-                                                return (
+                                                if (isKuralPopupOpen || isUrunSecimRoute) {
+        return (
+            <KampanyaKuralFormPage
+                initialData={editingRule}
+                existingRules={(localKampanya.kurallar || []) as any[]}
+                kampanyaAdi={localKampanya.adi || localKampanya.kodu}
+                onSave={handleSaveRule}
+                onCancel={() => {
+                    setIsKuralPopupOpen(false);
+                    setEditingRule(null);
+                }}
+            />
+        );
+    }
+
+    return (
                                                     <span key={cid} className="campaign-tag-chip">
                                                         <span>{label}</span>
                                                         <button
@@ -888,7 +1169,22 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                             {localKampanya.birlestirilemezKampanyaIdleri!.map(cid => {
                                                 const found = secimListesi.find(x => x.id === cid);
                                                 const label = found ? `[${found.kodu}] ${found.adi}` : `ID: ${cid}`;
-                                                return (
+                                                if (isKuralPopupOpen || isUrunSecimRoute) {
+        return (
+            <KampanyaKuralFormPage
+                initialData={editingRule}
+                existingRules={(localKampanya.kurallar || []) as any[]}
+                kampanyaAdi={localKampanya.adi || localKampanya.kodu}
+                onSave={handleSaveRule}
+                onCancel={() => {
+                    setIsKuralPopupOpen(false);
+                    setEditingRule(null);
+                }}
+            />
+        );
+    }
+
+    return (
                                                     <span key={cid} className="campaign-tag-chip">
                                                         <span>{label}</span>
                                                         <button
@@ -910,30 +1206,10 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                             <div className="form-grid">
                                 <div>
                                     <label className="form-field-label">
-                                        {t('auto_oncelik_etiketi', 'Uygulama Önceliği (1: En Yüksek - 100: En Düşük)')}
-                                    </label>
-                                    <input
-                                        type="number"
-                                        className={`form-input w-full ${errors.oncelik ? 'is-invalid' : ''}`}
-                                        value={localKampanya.oncelik ?? 50}
-                                        onChange={(e) => {
-                                            const val = e.target.value ? parseInt(e.target.value) : undefined;
-                                            setLocalKampanya({ ...localKampanya, oncelik: val });
-                                            clearError('oncelik');
-                                        }}
-                                        placeholder="50"
-                                        min="1"
-                                        max="100"
-                                    />
-                                    <FieldError error={errors.oncelik} />
-                                </div>
-
-                                <div>
-                                    <label className="form-field-label">
                                         {t('auto_cakisma_stratejisi', 'Çakışma Çözüm Stratejisi')}
                                     </label>
                                     <BaseDropdownSecici
-                                        value={localKampanya.cakismaStratejisi?.toString() || '1'}
+                                        value={localKampanya.cakismaStratejisi === 2 ? '2' : '1'}
                                         onChange={(id: string) => {
                                             setLocalKampanya({ ...localKampanya, cakismaStratejisi: parseInt(id) || 1 });
                                         }}
@@ -977,10 +1253,23 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                 </div>
                             </div>
 
+                            <div className="form-grid">
+                                <BaseSwitch
+                                    label={t('kampanya_ayrilmis_kalem_tuketir', 'Ayrık Sepet Kalemi Tüketir (Diğer setlerle aynı ürünü paylaşmaz)')}
+                                    checked={Boolean(localKampanya.ayrilmisKalemTuketirMi)}
+                                    onChange={(e) => setLocalKampanya({ ...localKampanya, ayrilmisKalemTuketirMi: e.target.checked })}
+                                />
+                                <BaseSwitch
+                                    label={t('kampanya_ayni_fatura_zorunlu', 'Tüm Set Bileşenleri Aynı Faturada Zorunlu')}
+                                    checked={Boolean(localKampanya.ayniFaturaZorunluMu)}
+                                    onChange={(e) => setLocalKampanya({ ...localKampanya, ayniFaturaZorunluMu: e.target.checked })}
+                                />
+                            </div>
+
                             <div className="katilim-ozet-box">
                                 <Info size={16} className="text-primary flex-shrink-0" />
                                 <span className="katilim-ozet-text">
-                                    {t('auto_oncelik_ve_matrah_bilgisi', 'Öncelik puanı küçük olan (örn: 10), puanı büyük olandan (örn: 50) daha önce uygulanır. Kademeli matrahta önceki indirimin düşürdüğü net tutar sonraki kampanyaya girdi olur.')}
+                                    {t('auto_matrah_bilgisi', 'Çakışan kampanyalar seçilen stratejiye (Müşteri Lehine / Firma Lehine) göre otomatik seçilir. Kademeli matrahta önceki indirimin düşürdüğü net tutar sonraki kampanyaya girdi olur.')}
                                 </span>
                             </div>
                         </div>
@@ -1122,28 +1411,39 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                         {(localKampanya.kurallar || []).length} {t('Kural')}
                                     </span>
                                 )}
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary btn-sm flex items-center gap-6"
+                                <BaseButton
+                                    variant="secondary"
+                                    className="btn-sm"
+                                    icon={<Plus size={15} />}
                                     onClick={() => { setEditingRule(null); setIsKuralPopupOpen(true); }}
                                 >
-                                    <Plus size={15} />
-                                    <span>{t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}</span>
-                                </button>
+                                    {t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}
+                                </BaseButton>
                             </div>
                         </div>
 
+                        {isHakedisActive && Number(localKampanya.hakedisTuru) === 3 && localKampanya.fiyatFarkiBelgesiId && (
+                            <div className="katilim-ozet-box">
+                                <Info size={16} className="text-primary flex-shrink-0" />
+                                <span className="katilim-ozet-text">
+                                    {t('kampanya_ff_otomatik_kapsam_bilgi', 'Bu kampanya seçili BSH Fiyat Farkı Belgesi tablosuna bağlıdır. İlgili tablodaki modeller otomatik olarak kapsanır; ekstra sepet şartı gerekmedikçe model kodlarını buraya tekrar eklemenize gerek yoktur.')}
+                                </span>
+                            </div>
+                        )}
+
                         <FieldError error={errors.kurallar} />
-                        <KampanyaRuleViewPanel
-                            rules={localKampanya.kurallar || []}
-                            onEdit={(rule) => { setEditingRule(rule); setIsKuralPopupOpen(true); }}
-                            onDelete={(ruleUid) => deleteRule(ruleUid)}
-                            onAdd={() => { setEditingRule(null); setIsKuralPopupOpen(true); }}
-                            getKuralAlaniAdi={getKuralAlaniAdi}
-                            getOperatorAdi={getOperatorAdi}
-                            getDeger={getDeger}
+                        <DataTable
+                            columns={kuralColumns}
+                            data={localKampanya.kurallar || []}
+                            keyExtractor={(rule: any) => rule._uid || String(rule.id || Math.random())}
+                            onRowDoubleClick={(rule: any) => {
+                                setEditingRule(rule);
+                                setIsKuralPopupOpen(true);
+                            }}
                             emptyMessage={t('auto_kural_bulunamadi', 'Bu kampanya için henüz bir koşul veya ürün kuralı tanımlanmadı. Kural tanımlanmadığında kampanya tüm ürünler için koşulsuz geçerli olur.')}
-                            addRuleText={t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}
+                            pageSize={50}
+                            showRowIndex={false}
+                            stickyActionColumn={true}
                         />
                     </div>
                 </WizardStep>
@@ -1201,13 +1501,16 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                 setLocalKampanya({
                                                     ...localKampanya,
                                                     indirimTuru: val,
-                                                    kdvDahilMi: val === 2 ? (localKampanya.kdvDahilMi ?? false) : false
+                                                    kdvDahilMi: (val === 2 || val === 5) ? (localKampanya.kdvDahilMi ?? true) : false
                                                 });
                                                 clearError('indirimTuru');
                                             }}
                                             options={[
                                                 { id: '2', label: t('Tutar (₺)') },
-                                                { id: '1', label: t('Yüzdesel (%)') }
+                                                { id: '1', label: t('Yüzdesel (%)') },
+                                                { id: '3', label: t('kampanya_aksiyon_hediye_urun', 'Hediye Ürün') },
+                                                { id: '5', label: t('kampanya_aksiyon_kosullu_hediye', 'Hediye Ürün veya Alternatif İndirim') },
+                                                { id: '6', label: t('kampanya_aksiyon_bilgilendirme', 'Bilgilendirme / Garanti Promosyonu') }
                                             ]}
                                             placeholder={t('İndirim Türü Seçiniz')}
                                             className={errors.indirimTuru ? 'is-invalid' : ''}
@@ -1215,51 +1518,103 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                         <FieldError error={errors.indirimTuru} />
                                     </div>
 
-                                    <div>
-                                        <label className="form-field-label">
-                                            {localKampanya.indirimTuru === 1 ? t('İndirim Oranı') : t('İndirim Tutarı')}
-                                        </label>
-                                        <div className="flex items-center gap-12">
-                                            <div className="flex-1">
-                                                {localKampanya.indirimTuru === 1 ? (
-                                                    <input
-                                                        type="number"
-                                                        className={`form-input w-full ${errors.aksiyonDegeri ? 'is-invalid' : ''}`}
-                                                        value={localKampanya.aksiyonDegeri || ''}
-                                                        onChange={(e) => {
-                                                            setLocalKampanya({ ...localKampanya, aksiyonDegeri: parseFloat(e.target.value) || 0 });
-                                                            clearError('aksiyonDegeri');
-                                                        }}
-                                                        placeholder={t('Örn: 10')}
-                                                        min="0"
-                                                        max="100"
-                                                    />
-                                                ) : (
-                                                    <CurrencyInput
-                                                        value={localKampanya.aksiyonDegeri || 0}
-                                                        onChange={(e) => {
-                                                            setLocalKampanya({ ...localKampanya, aksiyonDegeri: e.target.value });
-                                                            clearError('aksiyonDegeri');
-                                                        }}
-                                                        suffix=" ₺"
-                                                        className={errors.aksiyonDegeri ? 'is-invalid' : ''}
-                                                    />
+                                    {(localKampanya.indirimTuru === 1 || localKampanya.indirimTuru === 2 || localKampanya.indirimTuru === 5) && (
+                                        <div>
+                                            <label className="form-field-label">
+                                                {localKampanya.indirimTuru === 1
+                                                    ? t('İndirim Oranı')
+                                                    : localKampanya.indirimTuru === 5
+                                                        ? t('kampanya_alternatif_indirim_tutari', 'Hediye Alınmazsa Alternatif İndirim Tutarı')
+                                                        : t('İndirim Tutarı')}
+                                            </label>
+                                            <div className="flex items-center gap-12">
+                                                <div className="flex-1">
+                                                    {localKampanya.indirimTuru === 1 ? (
+                                                        <YuzdelikInput
+                                                            value={localKampanya.aksiyonDegeri || 0}
+                                                            onChange={(e) => {
+                                                                setLocalKampanya({ ...localKampanya, aksiyonDegeri: e.target.value || 0 });
+                                                                clearError('aksiyonDegeri');
+                                                            }}
+                                                            placeholder={t('Örn: 5')}
+                                                            className={errors.aksiyonDegeri ? 'is-invalid' : ''}
+                                                        />
+                                                    ) : (
+                                                        <CurrencyInput
+                                                            value={localKampanya.aksiyonDegeri || 0}
+                                                            onChange={(e) => {
+                                                                setLocalKampanya({ ...localKampanya, aksiyonDegeri: e.target.value });
+                                                                clearError('aksiyonDegeri');
+                                                            }}
+                                                            suffix=" ₺"
+                                                            className={errors.aksiyonDegeri ? 'is-invalid' : ''}
+                                                        />
+                                                    )}
+                                                </div>
+                                                {(localKampanya.indirimTuru === 2 || localKampanya.indirimTuru === 5) && (
+                                                    <div className="flex-shrink-0">
+                                                        <BaseSwitch
+                                                            label={t('KDV Dahil')}
+                                                            checked={localKampanya.kdvDahilMi ?? true}
+                                                            onChange={(e) => {
+                                                                setLocalKampanya({ ...localKampanya, kdvDahilMi: e.target.checked });
+                                                            }}
+                                                        />
+                                                    </div>
                                                 )}
                                             </div>
-                                            {localKampanya.indirimTuru === 2 && (
-                                                <div className="flex-shrink-0">
-                                                    <BaseSwitch
-                                                        label={t('KDV Dahil')}
-                                                        checked={localKampanya.kdvDahilMi || false}
-                                                        onChange={(e) => {
-                                                            setLocalKampanya({ ...localKampanya, kdvDahilMi: e.target.checked });
-                                                        }}
-                                                    />
-                                                </div>
-                                            )}
+                                            <FieldError error={errors.aksiyonDegeri} />
                                         </div>
-                                        <FieldError error={errors.aksiyonDegeri} />
-                                    </div>
+                                    )}
+
+                                    {(localKampanya.indirimTuru === 3 || localKampanya.indirimTuru === 5) && (
+                                        <>
+                                            <div>
+                                                <label className="form-field-label">
+                                                    {t('kampanya_hediye_urun', 'Hediye Ürün Kartı')}
+                                                </label>
+                                                <BaseButton
+                                                    variant="secondary"
+                                                    className="w-full"
+                                                    onClick={() => setIsHediyeUrunModalOpen(true)}
+                                                >
+                                                    {localKampanya.hediyeUrunVeHizmetAdi || (localKampanya.hediyeUrunVeHizmetKartiId
+                                                        ? `#${localKampanya.hediyeUrunVeHizmetKartiId}`
+                                                        : t('kampanya_hediye_urun_sec', 'Hediye Ürün Seç...'))}
+                                                </BaseButton>
+                                                <FieldError error={errors.hediyeUrunVeHizmetKartiId} />
+                                            </div>
+
+                                            <div>
+                                                <label className="form-field-label">
+                                                    {t('kampanya_hediye_kargo_sorumlusu', 'Hediye Teslim / Kargo Sorumlusu')}
+                                                </label>
+                                                <BaseDropdownSecici
+                                                    value={(localKampanya.hediyeKargoSorumlusu || 1).toString()}
+                                                    onChange={(id: string) => {
+                                                        setLocalKampanya({ ...localKampanya, hediyeKargoSorumlusu: parseInt(id) || 1 });
+                                                    }}
+                                                    options={hediyeKargoOptions}
+                                                />
+                                            </div>
+                                        </>
+                                    )}
+
+                                    {localKampanya.indirimTuru === 5 && (
+                                        <div className="col-span-full">
+                                            <label className="form-field-label">
+                                                {t('kampanya_hediye_aday_modeller', 'Bedelsiz Hediye Aday Model Kodları (Üretici Kodu, virgülle ayırın)')}
+                                            </label>
+                                            <BasitInput
+                                                value={localKampanya.hediyeAdayUrunKodlariJson || ''}
+                                                onChange={(e) => {
+                                                    setLocalKampanya({ ...localKampanya, hediyeAdayUrunKodlariJson: e.target.value });
+                                                    clearError('aksiyonDegeri');
+                                                }}
+                                                placeholder={t('kampanya_hediye_aday_placeholder', 'Örn: DWK63PJ20T, DWK63PJ60T, DWK63PJ61T veya RDW1276')}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -1335,25 +1690,28 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                 {localKampanya.hakedisTuru === 3 ? (
                                                     <FiyatFarkiSecici
                                                         value={localKampanya.fiyatFarkiBelgesiId}
+                                                        donemBaslangic={donemBaslangic}
+                                                        donemBitis={donemBitis}
                                                         onChange={(belgeId) => {
-                                                            setLocalKampanya({ ...localKampanya, fiyatFarkiBelgesiId: belgeId });
+                                                            setLocalKampanya({
+                                                                ...localKampanya,
+                                                                fiyatFarkiBelgesiId: belgeId ? Number(belgeId) : undefined,
+                                                                fiyatFarkiKampanyaIsmi: ''
+                                                            });
                                                             clearError('fiyatFarkiBelgesiId');
                                                         }}
                                                         className={errors.fiyatFarkiBelgesiId ? 'is-invalid' : ''}
                                                     />
                                                 ) : (
                                                     localKampanya.hakedisTuru === 1 ? (
-                                                        <input
-                                                            type="number"
-                                                            className={`form-input w-full ${errors.firmaHakEdisTutari ? 'is-invalid' : ''}`}
-                                                            value={localKampanya.firmaHakEdisTutari || ''}
+                                                        <YuzdelikInput
+                                                            value={localKampanya.firmaHakEdisOrani || 0}
                                                             onChange={(e) => {
-                                                                setLocalKampanya({ ...localKampanya, firmaHakEdisTutari: parseFloat(e.target.value) || 0 });
-                                                                clearError('firmaHakEdisTutari');
+                                                                setLocalKampanya({ ...localKampanya, firmaHakEdisOrani: e.target.value || 0 });
+                                                                clearError('firmaHakEdisOrani');
                                                             }}
-                                                            placeholder={t('Örn: 5')}
-                                                            min="0"
-                                                            max="100"
+                                                            placeholder={t('Örn: 80')}
+                                                            className={errors.firmaHakEdisOrani ? 'is-invalid' : ''}
                                                         />
                                                     ) : (
                                                         <CurrencyInput
@@ -1372,7 +1730,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                 <div className="flex-shrink-0">
                                                     <BaseSwitch
                                                         label={t('KDV Dahil')}
-                                                        checked={localKampanya.firmaHakEdisKdvDahilMi || false}
+                                                        checked={localKampanya.firmaHakEdisKdvDahilMi ?? true}
                                                         onChange={(e) => {
                                                             setLocalKampanya({ ...localKampanya, firmaHakEdisKdvDahilMi: e.target.checked });
                                                         }}
@@ -1380,8 +1738,43 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                 </div>
                                             )}
                                         </div>
-                                        <FieldError error={localKampanya.hakedisTuru === 3 ? errors.fiyatFarkiBelgesiId : errors.firmaHakEdisTutari} />
+                                        <FieldError
+                                            error={
+                                                localKampanya.hakedisTuru === 3
+                                                    ? errors.fiyatFarkiBelgesiId
+                                                    : localKampanya.hakedisTuru === 1
+                                                        ? errors.firmaHakEdisOrani
+                                                        : errors.firmaHakEdisTutari
+                                            }
+                                        />
                                     </div>
+
+                                    {localKampanya.hakedisTuru === 3 && localKampanya.fiyatFarkiBelgesiId && (
+                                        <div className="col-span-full">
+                                            <label className="form-field-label">
+                                                {t('kampanya_ff_tablo_grubu', 'Fiyat Farkı Tablo / Kampanya Grubu Filtresi')}
+                                            </label>
+                                            <BaseDropdownSecici
+                                                value={localKampanya.fiyatFarkiKampanyaIsmi || ''}
+                                                onChange={(val: string) => {
+                                                    const selectedGrp = ffKampanyaGruplari.find(g => g.kampanyaIsmi === val);
+                                                    setLocalKampanya({
+                                                        ...localKampanya,
+                                                        fiyatFarkiKampanyaIsmi: val || '',
+                                                        ...(selectedGrp?.hakedisSonTarihi && !localKampanya.hakedisSonTarihi
+                                                            ? { hakedisSonTarihi: selectedGrp.hakedisSonTarihi.substring(0, 10) }
+                                                            : {}),
+                                                        ...(selectedGrp?.hakedisYontemi && !localKampanya.hakedisYontemi
+                                                            ? { hakedisYontemi: selectedGrp.hakedisYontemi }
+                                                            : {})
+                                                    });
+                                                }}
+                                                options={ffKampanyaIsmiOptions}
+                                                placeholder={t('kampanya_ff_tum_tablolar', 'Tüm Fiyat Farkı Satırları (Filtresiz)')}
+                                                clearable={true}
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -1389,14 +1782,25 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 </WizardStep>
             </BaseWizardPage>
 
-            <BasePopup
-                isOpen={isKuralPopupOpen}
-                onClose={() => setIsKuralPopupOpen(false)}
-                title={editingRule ? t('Kural Düzenle') : t('Yeni Kural')}
-                formComponent={KampanyaKuralPopup as any}
-                initialData={editingRule}
-                onSuccess={handleSaveRule}
-            />
+            {isHediyeUrunModalOpen && (
+                <UrunSeciciModal
+                    isOpen={true}
+                    onClose={() => setIsHediyeUrunModalOpen(false)}
+                    isMultiSelect={false}
+                    onSelect={(selected: any) => {
+                        const item = Array.isArray(selected) ? selected[0] : selected;
+                        if (item?.id) {
+                            setLocalKampanya(prev => ({
+                                ...prev,
+                                hediyeUrunVeHizmetKartiId: Number(item.id),
+                                hediyeUrunVeHizmetAdi: item.ad || item.Ad || item.kod || `#${item.id}`
+                            }));
+                            clearError('hediyeUrunVeHizmetKartiId');
+                        }
+                        setIsHediyeUrunModalOpen(false);
+                    }}
+                />
+            )}
 
             {/* Özel Kampanya Grubu Ekleme Modalı */}
             {isCustomGrupModalOpen && (

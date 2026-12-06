@@ -320,6 +320,8 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
               label = t('ExcelImport_title', "Excel'den Veri Al");
             } else if (subSeg === 'cari-secim') {
               label = t('Cari Seçimi', 'Cari Seçimi');
+            } else if (subSeg === 'urun-secim') {
+              label = t('auto_urun_ve_hizmet_secimi', 'Ürün ve Hizmet Seçimi');
             } else if (!isNaN(Number(subSeg))) {
               label = `#${subSeg}`;
             } else {
@@ -425,6 +427,7 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
         else if (seg === 'bulut-dosyalari') { label = t('FilesOnClouds_title', 'Bulut Dosyaları'); }
         else if (seg === 'excel-import' || seg === 'excel-den-veri-al') { label = t('ExcelImport_title', "Excel'den Veri Al"); }
         else if (seg === 'cari-secim') { label = t('Cari Seçimi', 'Cari Seçimi'); }
+        else if (seg === 'urun-secim') { label = t('auto_urun_ve_hizmet_secimi', 'Ürün ve Hizmet Seçimi'); }
         else if (!isNaN(Number(seg))) label = `#${seg}`;
         else {
           label = seg.charAt(0).toUpperCase() + seg.slice(1);

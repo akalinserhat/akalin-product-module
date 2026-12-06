@@ -6,7 +6,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { BaseDocumentPage, DocumentHeaderField, SpreadsheetGrid, DocumentResultPanel, BasePopup, BaseInput, DateRangeInput } from '@akalin/ui';
+import { BaseDocumentPage, DocumentHeaderField, DataTable, ActionMenu, EkleFloatCircleButton, DocumentResultPanel, BasePopup, BaseInput, DateInput, DateRangeInput, type DataTableColumn } from '@akalin/ui';
 
 import { useMetadata } from '../context/MetadataContext';
 import toast from 'react-hot-toast';
@@ -39,10 +39,10 @@ const KampanyaForm: React.FC = () => {
         : (id ? (location.pathname.includes('/duzenle/') ? `/kampanyalar/duzenle/${id}` : `/kampanyalar/${id}`) : '/kampanyalar/yeni');
 
     const isKuralRoute = location.pathname.includes('/kural');
-    const kuralIndexMatch = location.pathname.match(/\/kural\/(\d+)$/);
+    const kuralIndexMatch = location.pathname.match(/\/kural\/(\d+)(?:\/|$)/);
     const routeKuralIndex = kuralIndexMatch 
         ? parseInt(kuralIndexMatch[1], 10) 
-        : ((location.pathname.endsWith('/kural/yeni') || location.pathname.endsWith('/kural')) ? -1 : null);
+        : (/\/kural(?:\/yeni)?(?:\/urun-secim)?$/.test(location.pathname) ? -1 : null);
 
     const isExcelImportRoute = location.pathname.endsWith('/excel-import');
     const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
@@ -446,8 +446,8 @@ const normalizeKampanyaAiData = (aiData: any) => {
             if (data) {
                 const mappedKampanyalar = (data.kampanyalar || []).map((k: any) => ({
                     ...k,
-                    indirimTuru: (k.aksiyonTipi === 1 || k.aksiyonTipi === 2) ? k.aksiyonTipi : undefined,
-                    hakedisTuru: k.firmaHakEdisOrani ? 1 : (k.firmaHakEdisTutari ? 2 : (k.aksiyonTipi === 4 ? 3 : undefined))
+                    indirimTuru: [1, 2, 3, 5, 6].includes(k.aksiyonTipi) ? k.aksiyonTipi : undefined,
+                    hakedisTuru: k.fiyatFarkiBelgesiId ? 3 : (k.firmaHakEdisOrani ? 1 : (k.firmaHakEdisTutari ? 2 : (k.aksiyonTipi === 4 ? 3 : undefined)))
                 }));
                 
                 setFormData({
@@ -619,8 +619,8 @@ const normalizeKampanyaAiData = (aiData: any) => {
             </DocumentHeaderField>
 
             <DocumentHeaderField name="hakedisSonTarihi" label={t('Son Hakediş Tarihi')}>
-                <BaseInput
-                    type="date"
+                <DateInput
+                    className="form-input"
                     value={formData.hakedisSonTarihi ? formData.hakedisSonTarihi.substring(0, 10) : ''}
                     onChange={(e) => handleInputChange('hakedisSonTarihi', e.target.value || undefined)}
                 />
@@ -628,195 +628,227 @@ const normalizeKampanyaAiData = (aiData: any) => {
         </div>
     );
 
-    const gridProps = {
-        columns: [
-            { 
-                id: 'kodu', 
-                header: t('Kampanya Kodu'), 
-                width: 155,
-                render: (row: any) => (
+    const handleAddKampanya = useCallback(() => {
+        const yeniKampanya = {
+            kodu: '',
+            adi: '',
+            birlesmeKurali: 1,
+            hakedisSonTarihi: null,
+            firmaHakEdisTutari: 0,
+            cariKatilimSiniriTuru: 3,
+            kurallar: [],
+            indirimTuru: 2,
+            kdvDahilMi: false,
+            firmaHakEdisKdvDahilMi: false
+        };
+        openKampanyaModal(yeniKampanya, -1);
+    }, [openKampanyaModal]);
+
+    const kampanyaColumns: DataTableColumn<any>[] = [
+        { 
+            id: 'kodu', 
+            header: t('Kampanya Kodu'), 
+            width: 155,
+            render: (row: any) => (
+                <div className="kampanya-grid-cell">
+                    {row?.kodu ? (
+                        <span className="kampanya-code-badge">{row.kodu}</span>
+                    ) : (
+                        <span className="kampanya-empty-dash">—</span>
+                    )}
+                </div>
+            )
+        },
+        { 
+            id: 'adi', 
+            header: t('Kampanya İsmi'), 
+            width: 360,
+            render: (row: any) => (
+                <div className="kampanya-grid-cell" title={row?.adi || ''}>
+                    {row?.adi ? (
+                        <span className="kampanya-name-text">{row.adi}</span>
+                    ) : (
+                        <span className="kampanya-name-empty">{t('İsimsiz Kampanya')}</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            id: 'kurallar',
+            header: t('Koşul / Kurallar'),
+            width: 165,
+            render: (row: any) => {
+                const count = (row?.kurallar || []).length;
+                if (count === 0) {
+                    return (
+                        <div className="kampanya-grid-cell">
+                            <span className="kampanya-rule-empty">{t('auto_kosulsuz', 'Tüm Sepet / Koşulsuz')}</span>
+                        </div>
+                    );
+                }
+                return (
                     <div className="kampanya-grid-cell">
-                        {row?.kodu ? (
-                            <span className="kampanya-code-badge">{row.kodu}</span>
-                        ) : (
-                            <span className="kampanya-empty-dash">—</span>
-                        )}
+                        <span className="kampanya-rule-badge">
+                            {count} {t('Kural')}
+                        </span>
                     </div>
-                )
-            },
-            { 
-                id: 'adi', 
-                header: t('Kampanya İsmi'), 
-                width: 360,
-                render: (row: any) => (
-                    <div className="kampanya-grid-cell" title={row?.adi || ''}>
-                        {row?.adi ? (
-                            <span className="kampanya-name-text">{row.adi}</span>
-                        ) : (
-                            <span className="kampanya-name-empty">{t('İsimsiz Kampanya')}</span>
-                        )}
+                );
+            }
+        },
+        { 
+            id: 'indirim', 
+            header: t('Müşteri İndirimi'), 
+            width: 190, 
+            render: (row: any) => {
+                if (!row || !row.aksiyonDegeri) {
+                    return (
+                        <div className="kampanya-grid-cell">
+                            <span className="kampanya-empty-dash">—</span>
+                        </div>
+                    );
+                }
+                if (row.indirimTuru === 1) {
+                    return (
+                        <div className="kampanya-grid-cell">
+                            <span className="kampanya-amount-value is-discount">%{row.aksiyonDegeri ?? 0}</span>
+                        </div>
+                    );
+                }
+                if (row.indirimTuru === 2) {
+                    const kdvLabel = row.kdvDahilMi ? t('KDV Dahil') : t('KDV Hariç');
+                    const val = Number(row.aksiyonDegeri ?? 0);
+                    const formatted = `${isNaN(val) ? '0,00' : val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
+                    return (
+                        <div className="kampanya-grid-cell">
+                            <div className="kampanya-amount-group">
+                                <span className="kampanya-amount-value is-discount">{formatted}</span>
+                                <span className="kampanya-kdv-tag is-discount">{kdvLabel}</span>
+                            </div>
+                        </div>
+                    );
+                }
+                return (
+                    <div className="kampanya-grid-cell">
+                        <span className="kampanya-empty-dash">—</span>
                     </div>
-                )
-            },
-            {
-                id: 'kurallar',
-                header: t('Koşul / Kurallar'),
-                width: 165,
-                render: (row: any) => {
-                    const count = (row?.kurallar || []).length;
-                    if (count === 0) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-rule-empty">{t('auto_kosulsuz', 'Tüm Sepet / Koşulsuz')}</span>
-                            </div>
-                        );
-                    }
-                    return (
-                        <div className="kampanya-grid-cell">
-                            <span className="kampanya-rule-badge">
-                                {count} {t('Kural')}
-                            </span>
-                        </div>
-                    );
-                }
-            },
-            { 
-                id: 'indirim', 
-                header: t('Müşteri İndirimi'), 
-                width: 190, 
-                render: (row: any) => {
-                    if (!row || !row.aksiyonDegeri) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-empty-dash">—</span>
-                            </div>
-                        );
-                    }
-                    if (row.indirimTuru === 1) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-amount-value is-discount">%{row.aksiyonDegeri ?? 0}</span>
-                            </div>
-                        );
-                    }
-                    if (row.indirimTuru === 2) {
-                        const kdvLabel = row.kdvDahilMi ? t('KDV Dahil') : t('KDV Hariç');
-                        const val = Number(row.aksiyonDegeri ?? 0);
-                        const formatted = `${isNaN(val) ? '0,00' : val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <div className="kampanya-amount-group">
-                                    <span className="kampanya-amount-value is-discount">{formatted}</span>
-                                    <span className="kampanya-kdv-tag is-discount">{kdvLabel}</span>
-                                </div>
-                            </div>
-                        );
-                    }
+                );
+            }
+        },
+        { 
+            id: 'hakedis', 
+            header: t('Bayi Hakedişi'), 
+            width: 190, 
+            render: (row: any) => {
+                if (!row || (!row.firmaHakEdisOrani && !row.firmaHakEdisTutari && row.hakedisTuru !== 3)) {
                     return (
                         <div className="kampanya-grid-cell">
                             <span className="kampanya-empty-dash">—</span>
                         </div>
                     );
                 }
-            },
-            { 
-                id: 'hakedis', 
-                header: t('Bayi Hakedişi'), 
-                width: 190, 
-                render: (row: any) => {
-                    if (!row || (!row.firmaHakEdisOrani && !row.firmaHakEdisTutari && row.hakedisTuru !== 3)) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-empty-dash">—</span>
-                            </div>
-                        );
-                    }
-                    if (row.hakedisTuru === 1) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-amount-value is-hakedis">%{row.firmaHakEdisOrani ?? row.firmaHakEdisTutari ?? 0}</span>
-                            </div>
-                        );
-                    }
-                    if (row.hakedisTuru === 2) {
-                        const kdvLabel = row.firmaHakEdisKdvDahilMi ? t('KDV Dahil') : t('KDV Hariç');
-                        const val = Number(row.firmaHakEdisTutari ?? 0);
-                        const formatted = `${isNaN(val) ? '0,00' : val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <div className="kampanya-amount-group">
-                                    <span className="kampanya-amount-value is-hakedis">{formatted}</span>
-                                    <span className="kampanya-kdv-tag is-hakedis">{kdvLabel}</span>
-                                </div>
-                            </div>
-                        );
-                    }
-                    if (row.hakedisTuru === 3) {
-                        return (
-                            <div className="kampanya-grid-cell">
-                                <span className="kampanya-doc-type-badge">{t('Fiyat Farkı Belgesi')}</span>
-                            </div>
-                        );
-                    }
+                if (row.hakedisTuru === 1) {
                     return (
                         <div className="kampanya-grid-cell">
-                            <span className="kampanya-empty-dash">—</span>
+                            <span className="kampanya-amount-value is-hakedis">%{row.firmaHakEdisOrani ?? row.firmaHakEdisTutari ?? 0}</span>
                         </div>
                     );
                 }
-            },
-            {
-                id: 'katilim',
-                header: t('Katılım Sınırı'),
-                width: 155,
-                render: (row: any) => {
-                    const sinir = row?.cariKatilimSiniriTuru;
-                    const isLimited = sinir === 1 || sinir === 2;
-                    const label = sinir === 1 ? t('Tek Sefer') : (sinir === 2 ? `${row?.cariKatilimSayisi || 1} ${t('Kez')}` : t('Sınırsız'));
+                if (row.hakedisTuru === 2) {
+                    const kdvLabel = row.firmaHakEdisKdvDahilMi ? t('KDV Dahil') : t('KDV Hariç');
+                    const val = Number(row.firmaHakEdisTutari ?? 0);
+                    const formatted = `${isNaN(val) ? '0,00' : val.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`;
                     return (
                         <div className="kampanya-grid-cell">
-                            <span className={`kampanya-limit-badge ${isLimited ? 'is-limited' : ''}`}>
-                                {label}
-                            </span>
+                            <div className="kampanya-amount-group">
+                                <span className="kampanya-amount-value is-hakedis">{formatted}</span>
+                                <span className="kampanya-kdv-tag is-hakedis">{kdvLabel}</span>
+                            </div>
                         </div>
                     );
                 }
-            }
-        ],
-        data: formData.kampanyalar || [],
-        onDataChange: (newData: any) => handleInputChange('kampanyalar', newData),
-        autoAddRow: false,
-        autoAddRowWhenEmpty: false,
-        onRemoveRow: (index: number) => {
-            const newKampanyalar = [...(formData.kampanyalar || [])];
-            newKampanyalar.splice(index, 1);
-            handleInputChange('kampanyalar', newKampanyalar);
-        },
-        onRowDoubleClick: (row: any, index: number) => openKampanyaModal(row, index),
-        rowActions: [
-            {
-                label: t('Düzenle'),
-                icon: <Edit2 size={16} />,
-                onClick: (row: any, index: number) => openKampanyaModal(row, index)
-            },
-            {
-                label: t('Sil'),
-                icon: <Trash2 size={16} />,
-                danger: true,
-                onClick: (_row: any, index: number) => {
-                    const newKampanyalar = [...(formData.kampanyalar || [])];
-                    newKampanyalar.splice(index, 1);
-                    handleInputChange('kampanyalar', newKampanyalar);
+                if (row.hakedisTuru === 3) {
+                    return (
+                        <div className="kampanya-grid-cell">
+                            <span className="kampanya-doc-type-badge">{t('Fiyat Farkı Belgesi')}</span>
+                        </div>
+                    );
                 }
+                return (
+                    <div className="kampanya-grid-cell">
+                        <span className="kampanya-empty-dash">—</span>
+                    </div>
+                );
             }
-        ],
-        showActionMenu: true,
-        onAddRow: () => {
-            const yeniKampanya = { kodu: '', adi: '', birlesmeKurali: 1, hakedisSonTarihi: null, firmaHakEdisTutari: 0, cariKatilimSiniriTuru: 3, kurallar: [], indirimTuru: 2, kdvDahilMi: false, firmaHakEdisKdvDahilMi: false };
-            openKampanyaModal(yeniKampanya, -1);
         },
-        useFloatAddButton: true
-    };
+        {
+            id: 'katilim',
+            header: t('Katılım Sınırı'),
+            width: 155,
+            render: (row: any) => {
+                const sinir = row?.cariKatilimSiniriTuru;
+                const isLimited = sinir === 1 || sinir === 2;
+                const label = sinir === 1 ? t('Tek Sefer') : (sinir === 2 ? `${row?.cariKatilimSayisi || 1} ${t('Kez')}` : t('Sınırsız'));
+                return (
+                    <div className="kampanya-grid-cell">
+                        <span className={`kampanya-limit-badge ${isLimited ? 'is-limited' : ''}`}>
+                            {label}
+                        </span>
+                    </div>
+                );
+            }
+        },
+        {
+            id: 'actions',
+            header: '',
+            width: 60,
+            align: 'center',
+            resizable: false,
+            render: (row: any, index: number) => (
+                <ActionMenu
+                    actions={[
+                        {
+                            label: t('Düzenle'),
+                            icon: <Edit2 size={16} />,
+                            onClick: () => openKampanyaModal(row, index)
+                        },
+                        {
+                            label: t('Sil'),
+                            icon: <Trash2 size={16} />,
+                            danger: true,
+                            onClick: () => {
+                                const newKampanyalar = [...(formData.kampanyalar || [])];
+                                newKampanyalar.splice(index, 1);
+                                handleInputChange('kampanyalar', newKampanyalar);
+                            }
+                        }
+                    ]}
+                />
+            )
+        }
+    ];
+
+    const detailContent = (
+        <div className="relative flex-1 flex flex-col min-h-0 w-full">
+            <DataTable
+                columns={kampanyaColumns}
+                data={formData.kampanyalar || []}
+                keyExtractor={(item: any) => {
+                    const idx = (formData.kampanyalar || []).indexOf(item);
+                    return item.id ? String(item.id) : `new-${idx}`;
+                }}
+                pageSize={500}
+                stickyActionColumn={true}
+                enableColumnManagement={true}
+                enableColumnResize={true}
+                preferenceKey="kampanya-belgesi-grid"
+                onRowDoubleClick={(row: any) => {
+                    const index = (formData.kampanyalar || []).indexOf(row);
+                    openKampanyaModal(row, index);
+                }}
+            />
+            <EkleFloatCircleButton onClick={handleAddKampanya} position="absolute-bottom-right" />
+        </div>
+    );
 
     const footerContent = (
         <div className="flex w-full justify-end">
@@ -881,6 +913,8 @@ const normalizeKampanyaAiData = (aiData: any) => {
                 kampanya={activeKampanya}
                 onSave={handleSaveKampanyaDetay}
                 isEditMode={isEdit}
+                donemBaslangic={formData.baslangicTarihi}
+                donemBitis={formData.bitisTarihi}
             />
         );
     }
@@ -920,10 +954,13 @@ const normalizeKampanyaAiData = (aiData: any) => {
                                 oncelik: 50, 
                                 cakismaStratejisi: 1, 
                                 matrahTuru: 1, 
+                                cariKatilimSiniriTuru: 1,
+                                aktivasyonTuru: 1,
+                                hediyeKargoSorumlusu: 1,
                                 kurallar: [], 
                                 indirimTuru: 2, 
-                                kdvDahilMi: false, 
-                                firmaHakEdisKdvDahilMi: false 
+                                kdvDahilMi: true, 
+                                firmaHakEdisKdvDahilMi: true 
                             };
                             openKampanyaModal(yeniKampanya, -1);
                         }
@@ -931,7 +968,8 @@ const normalizeKampanyaAiData = (aiData: any) => {
                 ]}
                 errors={errors}
                 headerContent={headerContent}
-                gridProps={gridProps}
+                gridProps={undefined}
+                customDetailContent={detailContent}
                 footerContent={footerContent}
             />
 

@@ -8,22 +8,20 @@
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Package, Server, Box, Settings, Sparkles, Barcode } from 'lucide-react';
-import { BaseSelectionList, ActionMenuItem, renderStokDurumu } from '@akalin/ui';
+import {
+    BaseSelectionList,
+    type BaseSelectionListProps,
+    type Column,
+    type FetchDataArgs,
+    type ActionMenuItem,
+    renderStokDurumu
+} from '@akalin/ui';
 import { urunVeHizmetKartlariService } from '../services/UrunVeHizmetKartlariService';
 
-export interface UrunSeciciListProps {
+export interface UrunSeciciListProps extends Omit<Partial<BaseSelectionListProps<any>>, 'onSelect'> {
     isOpen?: boolean;
-    onClose?: () => void;
-    onSelect: (urun: any) => void;
-    isMultiSelect?: boolean;
-    onMultiSelect?: (urunler: any[]) => void;
-    initialSearchText?: string;
-    initialSearchTerm?: string;
-    title?: string;
-    subtitle?: string;
-    inModal?: boolean;
+    onSelect?: ((urun: any) => void) | ((urunler: any[]) => void);
     onAddNew?: (type?: string) => void;
-    [key: string]: any;
 }
 
 // Geriye dönük uyumluluk alias'ı
@@ -85,8 +83,8 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
     onSelect,
     isMultiSelect = false,
     onMultiSelect,
-    initialSearchText = '',
-    initialSearchTerm = '',
+    initialSearchText,
+    initialSearchTerm,
     title,
     subtitle,
     inModal = true,
@@ -94,12 +92,13 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
     ...restProps
 }) => {
     const { t } = useTranslation();
-    const effectiveSearchText = initialSearchText || initialSearchTerm;
 
-    // Seçim işlemi
-    const handleSelect = useCallback((item: any) => {
+    // Mobil kart tıklamasında seçim ve kapatma (masaüstü tablo satırları BaseSelectionList tarafından yönetilir)
+    const handleMobileSelect = useCallback((item: any) => {
         if (!item) return;
-        onSelect(item);
+        if (onSelect) {
+            (onSelect as (urun: any) => void)(item);
+        }
         if (onClose) {
             onClose();
         }
@@ -125,9 +124,9 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
     ], [t]);
 
     // Tablo Kolonları
-    const columns = useMemo(() => [
+    const columns = useMemo<Column<any>[]>(() => [
         {
-            accessor: 'adUnvan',
+            accessor: 'ad',
             header: t('auto_urun_hizmet', 'Ürün / Hizmet'),
             sortable: true,
             render: (item: any) => (
@@ -220,7 +219,7 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
     const mobileCardRender = useCallback((item: any) => (
         <div 
             className="card p-12 flex flex-col gap-10 cursor-pointer hover:border-accent-primary transition-all"
-            onClick={() => handleSelect(item)}
+            onClick={() => handleMobileSelect(item)}
         >
             <div className="flex items-start gap-12">
                 {item.anaResimUrl ? (
@@ -266,7 +265,7 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
                 <div>{renderStokDurumu(item)}</div>
             </div>
         </div>
-    ), [t, handleSelect]);
+    ), [t, handleMobileSelect]);
 
     // Header ActionMenu Aksiyonları
     const urunActionMenuItems: ActionMenuItem[] = useMemo(() => {
@@ -280,7 +279,7 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
     }, [handleAddNew, t]);
 
     // Veri Çekme Fonksiyonu
-    const handleFetchData = useCallback(async (args: any) => {
+    const handleFetchData = useCallback(async (args: FetchDataArgs) => {
         const page = args.page || 1;
         const size = args.pageSize || 50;
         const queryParams: Record<string, any> = {
@@ -292,9 +291,7 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
             yon: args.sortOrder || 'asc'
         };
 
-        const activeSearch = (args.aramaData && args.aramaData.value !== undefined)
-            ? args.aramaData.value
-            : effectiveSearchText;
+        const activeSearch = args.aramaData?.value;
 
         if (activeSearch && typeof activeSearch === 'string' && activeSearch.trim().length > 0) {
             const cleanSearch = activeSearch.trim();
@@ -325,7 +322,7 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
         } catch (err) {
             return { data: [], totalCount: 0 };
         }
-    }, [effectiveSearchText]);
+    }, []);
 
     if (!isOpen) return null;
 
@@ -343,16 +340,16 @@ const UrunSeciciList: React.FC<UrunSeciciListProps> = ({
                 </div>
             }
             onClose={onClose}
-            initialSearchText={effectiveSearchText}
+            initialSearchText={initialSearchText}
+            initialSearchTerm={initialSearchTerm}
             actionMenuItems={urunActionMenuItems}
             columns={columns}
             fetchData={handleFetchData}
             searchableFields={urunSearchFields}
             mobileCardRender={mobileCardRender}
             isMultiSelect={isMultiSelect}
-            onSelect={handleSelect}
-            onMultiSelect={onMultiSelect || handleSelect}
-            onRowDoubleClick={handleSelect}
+            onSelect={onSelect}
+            onMultiSelect={onMultiSelect}
             defaultSortField="ad"
             defaultSortOrder="asc"
             emptyMessage={t('auto_urun_bulunamadi_mesaji', 'Arama kriterlerine uygun ürün veya hizmet bulunamadı.')}
