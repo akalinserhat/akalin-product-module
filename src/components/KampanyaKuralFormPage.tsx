@@ -11,11 +11,12 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import httpClient from '../services/httpClient';
 import { KampanyaKuralDto } from '../dtos/KampanyalarDto';
-import { ListPlus, Info, Trash2, GitBranch, Check } from 'lucide-react';
+import { ListPlus, Info, Trash2 } from 'lucide-react';
 import {
     BaseCardPage,
     BaseInput,
     BaseButton,
+    BaseSwitch,
     DateInput,
     FieldError,
     UrunGrupSeciciModal,
@@ -545,18 +546,19 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
             minContentHeight={680}
             extraDropdownActions={[
                 {
-                    label: t('kampanya_veya_dali_switch', 'Bu kuralı aynı slot içinde alternatif (VEYA / OR) dalı yap'),
-                    icon: isOrBranch ? <Check size={15} className="text-success" /> : <GitBranch size={15} />,
-                    badge: isOrBranch ? (
-                        <span className="text-11 font-semibold text-success">
-                            {t('Aktif', 'Aktif')}
-                        </span>
-                    ) : undefined,
-                    onClick: () => {
-                        const nextChecked = !isOrBranch;
-                        setIsOrBranch(nextChecked);
-                        updateRule('grupId', nextChecked ? (rule.grupId || generateGuid()) : undefined);
-                    }
+                    custom: (
+                        <div className="px-8 py-4">
+                            <BaseSwitch
+                                label={t('kampanya_veya_dali_kisa', 'Alternatif (VEYA / OR) Dalı')}
+                                checked={isOrBranch}
+                                onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setIsOrBranch(checked);
+                                    updateRule('grupId', checked ? (rule.grupId || generateGuid()) : undefined);
+                                }}
+                            />
+                        </div>
+                    )
                 }
             ]}
         >
