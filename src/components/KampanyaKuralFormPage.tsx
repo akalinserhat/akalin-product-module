@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import httpClient from '../services/httpClient';
 import { KampanyaKuralDto } from '../dtos/KampanyalarDto';
-import { ListPlus, Info, Trash2, PackageCheck, Tag } from 'lucide-react';
+import { ListPlus, Info, Trash2 } from 'lucide-react';
 import {
     BaseCardPage,
     BaseInput,
@@ -371,11 +371,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                 subLabel: hasDistinctName ? item.name : undefined,
                 badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
                 status: isCarded ? 'primary' : 'warning',
-                icon: isCarded ? (
-                    <PackageCheck size={14} className="text-accent-primary" />
-                ) : (
-                    <Tag size={14} className="text-warning" />
-                ),
                 tooltip: isCarded
                     ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
                     : t('kampanya_kartsiz_kod_ipucu', 'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.')
