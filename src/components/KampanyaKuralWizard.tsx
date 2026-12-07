@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     BasitInput,
@@ -91,13 +91,13 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const shouldHideActionMenu = customHideActionMenu !== undefined ? customHideActionMenu : isWizardMode;
 
     const resolveInitialIndirimTuru = (k?: Partial<KampanyaDto>) => {
-        if (k?.indirimTuru !== undefined) return k.indirimTuru;
+        if (k?.indirimTuru !== undefined && k?.indirimTuru !== null && Number(k.indirimTuru) > 0) return k.indirimTuru;
         if (k?.aksiyonTipi && [1, 2, 3, 5, 6].includes(k.aksiyonTipi)) return k.aksiyonTipi;
         return 2;
     };
 
     const resolveInitialHakedisTuru = (k?: Partial<KampanyaDto>) => {
-        if (k?.hakedisTuru !== undefined) return k.hakedisTuru;
+        if (k?.hakedisTuru !== undefined && k?.hakedisTuru !== null && Number(k.hakedisTuru) > 0) return k.hakedisTuru;
         if (k?.fiyatFarkiBelgesiId) return 3;
         if (k?.firmaHakEdisOrani && k.firmaHakEdisOrani > 0) return 1;
         if (k?.firmaHakEdisTutari && k.firmaHakEdisTutari > 0) return 2;
@@ -106,6 +106,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     };
 
     const [localKampanya, setLocalKampanya] = useState<Partial<KampanyaDto>>({
+        ...(kampanya || {}),
         kodu: kampanya?.kodu || '',
         adi: kampanya?.adi || '',
         birlesmeKurali: kampanya?.birlesmeKurali || 1,
@@ -134,8 +135,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         indirimTuru: resolveInitialIndirimTuru(kampanya),
         hakedisTuru: resolveInitialHakedisTuru(kampanya),
         kdvDahilMi: kampanya?.kdvDahilMi ?? true,
-        firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true,
-        ...(kampanya || {})
+        firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true
     });
 
     const [ffKampanyaGruplari, setFfKampanyaGruplari] = useState<BshFiyatFarkiKampanyaGrubuDto[]>([]);
@@ -153,12 +153,49 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const [isAddingGrup, setIsAddingGrup] = useState(false);
 
     const location = useLocation();
+    const navigate = useNavigate();
     const isUrunSecimRoute = location.pathname.endsWith('/urun-secim');
+    const sepetKuraliMatch = location.pathname.match(/\/sepet-kurali\/(yeni|\d+)(?:\/|$)/);
+    const isSepetKuraliRoute = Boolean(sepetKuraliMatch);
+    const routeSepetKuralIndex = sepetKuraliMatch && sepetKuraliMatch[1] !== 'yeni'
+        ? parseInt(sepetKuraliMatch[1], 10)
+        : null;
+    const wizardBasePath = location.pathname
+        .replace(/\/sepet-kurali.*$/, '')
+        .replace(/\/urun-secim$/, '');
     const [isKuralPopupOpen, setIsKuralPopupOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<any>(null);
+
+    const openRuleEditor = useCallback((rule?: any) => {
+        if (rule) {
+            const rules = (localKampanya.kurallar || []) as any[];
+            const idx = rules.findIndex(r => r._uid === rule._uid || (r.id && r.id === rule.id));
+            setEditingRule(rule);
+            setIsKuralPopupOpen(true);
+            navigate(`${wizardBasePath}/sepet-kurali/${idx >= 0 ? idx : 'yeni'}${location.search}`, {
+                state: location.state
+            });
+            return;
+        }
+        setEditingRule(null);
+        setIsKuralPopupOpen(true);
+        navigate(`${wizardBasePath}/sepet-kurali/yeni${location.search}`, {
+            state: location.state
+        });
+    }, [localKampanya.kurallar, navigate, wizardBasePath, location.search, location.state]);
+
+    const closeRuleEditor = useCallback(() => {
+        setIsKuralPopupOpen(false);
+        setEditingRule(null);
+        if (isSepetKuraliRoute) {
+            navigate(`${wizardBasePath}${location.search}`, {
+                state: location.state
+            });
+        }
+    }, [isSepetKuraliRoute, navigate, wizardBasePath, location.search, location.state]);
     const [isIndirimActive, setIsIndirimActive] = useState<boolean>(
-        kampanya?.indirimTuru !== undefined
-            ? !!kampanya?.indirimTuru
+        kampanya?.indirimTuru !== undefined && kampanya?.indirimTuru !== null
+            ? Number(kampanya.indirimTuru) > 0
             : (kampanya?.aksiyonTipi ? [1, 2, 3, 5, 6].includes(kampanya.aksiyonTipi) : true)
     );
     const [isHakedisActive, setIsHakedisActive] = useState<boolean>(
@@ -438,8 +475,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
         setLocalKampanya(prev => ({ ...prev, kurallar: currentRules }));
         clearError('kurallar');
-        setIsKuralPopupOpen(false);
-    }, [localKampanya.kurallar, clearError]);
+        closeRuleEditor();
+    }, [localKampanya.kurallar, clearError, closeRuleEditor]);
 
     const deleteRule = useCallback((uid: string) => {
         const currentRules = (localKampanya.kurallar || []).filter((r: any) => r._uid !== uid);
@@ -564,7 +601,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                         {
                             label: t('auto_duzenle', 'Düzenle'),
                             icon: <Edit2 size={16} />,
-                            onClick: () => { setEditingRule(rule); setIsKuralPopupOpen(true); }
+                            onClick: () => openRuleEditor(rule)
                         },
                         {
                             label: t('auto_sil', 'Sil'),
@@ -725,10 +762,12 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     }, [isIndirimActive, isHakedisActive, localKampanya, validate, t]);
 
     const handleSaveAction = useCallback(async () => {
-        const isValid = validate((data) => validateKampanya(data, isIndirimActive, isHakedisActive, t), localKampanya);
+        const validationErrors = validateKampanya(localKampanya, isIndirimActive, isHakedisActive, t);
+        const isValid = validate(() => validationErrors, localKampanya);
 
         if (!isValid) {
-            toast.error(t('Lütfen zorunlu alanları doldurunuz.'));
+            const firstError = Object.values(validationErrors)[0];
+            toast.error(firstError || t('Lütfen zorunlu alanları doldurunuz.'));
             return;
         }
 
@@ -838,17 +877,20 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         ? localKampanya.adi.trim()
         : t('auto_kampanya_detayi', 'Kampanya Kuralları ve Detaylar');
 
-    if (isKuralPopupOpen || isUrunSecimRoute) {
+    const resolvedEditingRule = editingRule || (
+        routeSepetKuralIndex !== null
+            ? ((localKampanya.kurallar || [])[routeSepetKuralIndex] || null)
+            : null
+    );
+
+    if (isKuralPopupOpen || isSepetKuraliRoute || isUrunSecimRoute) {
         return (
             <KampanyaKuralFormPage
-                initialData={editingRule}
+                initialData={resolvedEditingRule}
                 existingRules={(localKampanya.kurallar || []) as any[]}
                 kampanyaAdi={localKampanya.adi || localKampanya.kodu}
                 onSave={handleSaveRule}
-                onCancel={() => {
-                    setIsKuralPopupOpen(false);
-                    setEditingRule(null);
-                }}
+                onCancel={closeRuleEditor}
             />
         );
     }
@@ -884,7 +926,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 size="xl"
                 asForm={true}
                 persistStep={true}
-                storageKey={`kampanya_kural_step_${typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') : 'default'}`}
+                storageKey={`kampanya_kural_step_${kampanya?.id || 'yeni'}`}
                 asTabs={isTabMode}
             >
                 {/* 1. ADIM: Genel Kampanya Bilgileri */}
@@ -1111,22 +1153,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                             {localKampanya.birlestirilebilirKampanyaIdleri!.map(cid => {
                                                 const found = secimListesi.find(x => x.id === cid);
                                                 const label = found ? `[${found.kodu}] ${found.adi}` : `ID: ${cid}`;
-                                                if (isKuralPopupOpen || isUrunSecimRoute) {
-        return (
-            <KampanyaKuralFormPage
-                initialData={editingRule}
-                existingRules={(localKampanya.kurallar || []) as any[]}
-                kampanyaAdi={localKampanya.adi || localKampanya.kodu}
-                onSave={handleSaveRule}
-                onCancel={() => {
-                    setIsKuralPopupOpen(false);
-                    setEditingRule(null);
-                }}
-            />
-        );
-    }
-
-    return (
+                                                return (
                                                     <span key={cid} className="campaign-tag-chip">
                                                         <span>{label}</span>
                                                         <button
@@ -1169,22 +1196,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                             {localKampanya.birlestirilemezKampanyaIdleri!.map(cid => {
                                                 const found = secimListesi.find(x => x.id === cid);
                                                 const label = found ? `[${found.kodu}] ${found.adi}` : `ID: ${cid}`;
-                                                if (isKuralPopupOpen || isUrunSecimRoute) {
-        return (
-            <KampanyaKuralFormPage
-                initialData={editingRule}
-                existingRules={(localKampanya.kurallar || []) as any[]}
-                kampanyaAdi={localKampanya.adi || localKampanya.kodu}
-                onSave={handleSaveRule}
-                onCancel={() => {
-                    setIsKuralPopupOpen(false);
-                    setEditingRule(null);
-                }}
-            />
-        );
-    }
-
-    return (
+                                                return (
                                                     <span key={cid} className="campaign-tag-chip">
                                                         <span>{label}</span>
                                                         <button
@@ -1415,7 +1427,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                     variant="secondary"
                                     className="btn-sm"
                                     icon={<Plus size={15} />}
-                                    onClick={() => { setEditingRule(null); setIsKuralPopupOpen(true); }}
+                                    onClick={() => openRuleEditor()}
                                 >
                                     {t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}
                                 </BaseButton>
@@ -1436,10 +1448,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                             columns={kuralColumns}
                             data={localKampanya.kurallar || []}
                             keyExtractor={(rule: any) => rule._uid || String(rule.id || Math.random())}
-                            onRowDoubleClick={(rule: any) => {
-                                setEditingRule(rule);
-                                setIsKuralPopupOpen(true);
-                            }}
+                            onRowDoubleClick={(rule: any) => openRuleEditor(rule)}
                             emptyMessage={t('auto_kural_bulunamadi', 'Bu kampanya için henüz bir koşul veya ürün kuralı tanımlanmadı. Kural tanımlanmadığında kampanya tüm ürünler için koşulsuz geçerli olur.')}
                             pageSize={50}
                             showRowIndex={false}
