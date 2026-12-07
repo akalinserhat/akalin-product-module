@@ -365,7 +365,8 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
     const productChipItems: ChipInputItem[] = useMemo(() => {
         return selectedValueRows.map((item: any) => {
             const isCarded = item.hasCard !== false && (item.hasCard === true || /^\d+$/.test(String(item.id)));
-            const primaryCode = item.code || item.ureticiKodu || String(item.id);
+            const ureticiKodu = item.ureticiKodu && String(item.ureticiKodu).trim();
+            const primaryCode = ureticiKodu || item.code || String(item.id);
             const hasDistinctName = Boolean(
                 item.name &&
                 String(item.name).trim() !== '' &&
@@ -374,7 +375,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
             return {
                 id: item.id,
                 label: primaryCode,
-                subLabel: hasDistinctName ? item.name : undefined,
                 badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
                 status: 'primary',
                 tooltip: isCarded
