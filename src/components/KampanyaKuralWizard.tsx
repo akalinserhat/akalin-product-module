@@ -403,8 +403,17 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         }).catch(err => console.error("Kampanya seçim listesi alınamadı:", err));
     }, [kampanya?.id]);
 
+    const lastSyncedKampanyaKeyRef = React.useRef<string | null>(null);
+
     useEffect(() => {
+        const syncKey = kampanya?.id ? `id_${kampanya.id}` : `new_${kampanya?.kodu || ''}`;
+        if (lastSyncedKampanyaKeyRef.current === syncKey) {
+            return;
+        }
+        lastSyncedKampanyaKeyRef.current = syncKey;
+
         setLocalKampanya({
+            ...(kampanya || {}),
             kodu: kampanya?.kodu || '',
             adi: kampanya?.adi || '',
             birlesmeKurali: kampanya?.birlesmeKurali || 1,
@@ -433,8 +442,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             indirimTuru: resolveInitialIndirimTuru(kampanya),
             hakedisTuru: resolveInitialHakedisTuru(kampanya),
             kdvDahilMi: kampanya?.kdvDahilMi ?? true,
-            firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true,
-            ...(kampanya || {})
+            firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true
         });
 
         if (kampanya && kampanya.kurallar && kampanya.kurallar.length > 0) {
@@ -1336,11 +1344,11 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                     value={localKampanya.cariKatilimZamanAraligi?.toString() || '5'}
                                     onChange={(id: string) => {
                                         const val = id ? parseInt(id) : 5;
-                                        setLocalKampanya({
-                                            ...localKampanya,
+                                        setLocalKampanya(prev => ({
+                                            ...prev,
                                             cariKatilimZamanAraligi: val,
-                                            cariKatilimPeriyotSuresiGun: val === 6 ? (localKampanya.cariKatilimPeriyotSuresiGun || 15) : undefined
-                                        });
+                                            cariKatilimPeriyotSuresiGun: val === 6 ? (prev.cariKatilimPeriyotSuresiGun || 15) : undefined
+                                        }));
                                         clearError('cariKatilimZamanAraligi');
                                         clearError('cariKatilimPeriyotSuresiGun');
                                     }}
@@ -1734,11 +1742,11 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                         donemBaslangic={donemBaslangic}
                                                         donemBitis={donemBitis}
                                                         onChange={(belgeId) => {
-                                                            setLocalKampanya({
-                                                                ...localKampanya,
+                                                            setLocalKampanya(prev => ({
+                                                                ...prev,
                                                                 fiyatFarkiBelgesiId: belgeId ? Number(belgeId) : undefined,
                                                                 fiyatFarkiKampanyaIsmi: ''
-                                                            });
+                                                            }));
                                                             clearError('fiyatFarkiBelgesiId');
                                                         }}
                                                         className={errors.fiyatFarkiBelgesiId ? 'is-invalid' : ''}
