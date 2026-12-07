@@ -11,12 +11,13 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import httpClient from '../services/httpClient';
 import { KampanyaKuralDto } from '../dtos/KampanyalarDto';
-import { ListPlus, Info, Trash2, PackageCheck, Tag, X, Plus } from 'lucide-react';
+import { ListPlus, Info, Trash2, PackageCheck, Tag } from 'lucide-react';
 import {
     BaseCardPage,
     BaseInput,
     BaseButton,
     BaseSwitch,
+    ChipInput,
     DateInput,
     FieldError,
     UrunGrupSeciciModal,
@@ -26,7 +27,8 @@ import {
     DataTable,
     ActionMenu,
     EkleFloatCircleButton,
-    type DataTableColumn
+    type DataTableColumn,
+    type ChipInputItem
 } from '@akalin/ui';
 import UrunSeciciList from './UrunSeciciList';
 import KampanyaKuralDegerSeciciModal from './KampanyaKuralDegerSeciciModal';
@@ -190,8 +192,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
 
     const [isLoadingItems, setIsLoadingItems] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [quickCodeInput, setQuickCodeInput] = useState('');
-    const [isResolvingCodes, setIsResolvingCodes] = useState(false);
     const [activeModal, setActiveModal] = useState<{ type: number; isMultiSelect: boolean } | null>(null);
 
     const clearKuralDraft = useCallback(() => {
@@ -347,48 +347,41 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
         });
     }, [rule.kuralAlani]);
 
-    const handleAddQuickCodes = useCallback(async (rawText: string) => {
-        const tokens = rawText
-            .split(/[\s,;\n\r\t]+/)
-            .map((s) => s.trim())
-            .filter(Boolean);
+    const handleChipCreate = useCallback(async (tokens: string[]) => {
         if (tokens.length === 0) return;
+        const resolved = await resolveUrunKodlariForKural(tokens);
+        setRule((prev) => ({
+            ...prev,
+            ...mergeRuleSelectedItems(prev, resolved)
+        }));
+    }, [mergeRuleSelectedItems]);
 
-        const existingKeys = new Set(
-            selectedValueRows.flatMap((row) =>
-                [row.id, row.code, row.ureticiKodu]
-                    .filter((v) => v !== undefined && v !== null && String(v).trim() !== '')
-                    .map((v) => String(v).trim().toLocaleLowerCase('tr-TR'))
-            )
-        );
-
-        const uniqueNewTokens: string[] = [];
-        const seenBatch = new Set<string>();
-        for (const tok of tokens) {
-            const lower = tok.toLocaleLowerCase('tr-TR');
-            if (!existingKeys.has(lower) && !seenBatch.has(lower)) {
-                seenBatch.add(lower);
-                uniqueNewTokens.push(tok);
-            }
-        }
-
-        if (uniqueNewTokens.length === 0) {
-            setQuickCodeInput('');
-            return;
-        }
-
-        setIsResolvingCodes(true);
-        try {
-            const resolved = await resolveUrunKodlariForKural(uniqueNewTokens);
-            setRule((prev) => ({
-                ...prev,
-                ...mergeRuleSelectedItems(prev, resolved)
-            }));
-            setQuickCodeInput('');
-        } finally {
-            setIsResolvingCodes(false);
-        }
-    }, [selectedValueRows, mergeRuleSelectedItems]);
+    const productChipItems: ChipInputItem[] = useMemo(() => {
+        return selectedValueRows.map((item: any) => {
+            const isCarded = item.hasCard !== false && (item.hasCard === true || /^\d+$/.test(String(item.id)));
+            const primaryCode = item.code || item.ureticiKodu || String(item.id);
+            const hasDistinctName = Boolean(
+                item.name &&
+                String(item.name).trim() !== '' &&
+                String(item.name).trim().toLocaleLowerCase('tr-TR') !== String(primaryCode).trim().toLocaleLowerCase('tr-TR')
+            );
+            return {
+                id: item.id,
+                label: primaryCode,
+                subLabel: hasDistinctName ? item.name : undefined,
+                badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
+                status: isCarded ? 'primary' : 'warning',
+                icon: isCarded ? (
+                    <PackageCheck size={14} className="text-accent-primary" />
+                ) : (
+                    <Tag size={14} className="text-warning" />
+                ),
+                tooltip: isCarded
+                    ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
+                    : t('kampanya_kartsiz_kod_ipucu', 'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.')
+            };
+        });
+    }, [selectedValueRows, t]);
 
     const handleOpenValueSelector = useCallback(() => {
         const targetType = Number(rule.kuralAlani) || 2;
@@ -777,103 +770,21 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                                 }}
                             />
                         )}
-                        {selectedAlanTanimi?.editorType === 'modal-product' && (
-                            <div className="flex items-center gap-8 mb-8">
-                                <div className="flex-1">
-                                    <BaseInput
-                                        type="text"
-                                        value={quickCodeInput}
-                                        placeholder={t(
-                                            'kampanya_urun_kodu_hizli_ekle_placeholder',
-                                            'Ürün / üretici kodu yazın veya virgül/satır ile kopyalayıp yapıştırın...'
-                                        )}
-                                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuickCodeInput(e.target.value)}
-                                        onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
-                                            if (e.key === 'Enter' || e.key === ',') {
-                                                e.preventDefault();
-                                                handleAddQuickCodes(quickCodeInput);
-                                            }
-                                        }}
-                                        onPaste={(e: React.ClipboardEvent<HTMLInputElement>) => {
-                                            const pasted = e.clipboardData?.getData('text') || '';
-                                            if (/[\s,;\n\r\t]/.test(pasted)) {
-                                                e.preventDefault();
-                                                handleAddQuickCodes(pasted);
-                                            }
-                                        }}
-                                    />
-                                </div>
-                                <BaseButton
-                                    variant="secondary"
-                                    icon={<Plus size={15} />}
-                                    disabled={isResolvingCodes || !quickCodeInput.trim()}
-                                    onClick={() => handleAddQuickCodes(quickCodeInput)}
-                                >
-                                    {isResolvingCodes ? t('Ekleniyor...') : t('Ekle')}
-                                </BaseButton>
-                            </div>
-                        )}
                     </div>
 
                     <div className="relative flex-1 flex flex-col w-full mt-8">
                         {selectedAlanTanimi?.editorType === 'modal-product' ? (
-                            <div className="kural-product-chips-panel">
-                                {isLoadingItems ? (
-                                    <span className="text-13 text-secondary">{t('Yükleniyor...')}</span>
-                                ) : selectedValueRows.length === 0 ? (
-                                    <span className="text-13 text-secondary">
-                                        {t(
-                                            'kampanya_urun_chip_bos',
-                                            'Henüz ürün veya üretici kodu eklenmedi. Yukarıdan kod yazabilir, yapıştırabilir veya sağ alttaki + ile listeden seçebilirsiniz.'
-                                        )}
-                                    </span>
-                                ) : (
-                                    selectedValueRows.map((item: any) => {
-                                        const isCarded = item.hasCard !== false && (item.hasCard === true || /^\d+$/.test(String(item.id)));
-                                        const primaryCode = item.code || item.ureticiKodu || String(item.id);
-                                        const hasDistinctName = Boolean(
-                                            item.name &&
-                                            String(item.name).trim() !== '' &&
-                                            String(item.name).trim().toLocaleLowerCase('tr-TR') !== String(primaryCode).trim().toLocaleLowerCase('tr-TR')
-                                        );
-                                        return (
-                                            <span
-                                                key={String(item.id)}
-                                                className={`kural-product-chip ${isCarded ? 'is-carded' : 'is-uncarded'}`}
-                                                title={
-                                                    isCarded
-                                                        ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
-                                                        : t(
-                                                            'kampanya_kartsiz_kod_ipucu',
-                                                            'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.'
-                                                        )
-                                                }
-                                            >
-                                                {isCarded ? (
-                                                    <PackageCheck size={14} className="text-accent-primary flex-shrink-0" />
-                                                ) : (
-                                                    <Tag size={14} className="text-warning flex-shrink-0" />
-                                                )}
-                                                <span className="kural-product-chip-code">{primaryCode}</span>
-                                                {hasDistinctName && (
-                                                    <span className="kural-product-chip-name">{item.name}</span>
-                                                )}
-                                                <span className="kural-product-chip-status">
-                                                    {isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız')}
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    className="kural-product-chip-remove"
-                                                    onClick={() => handleRemoveSelectedItem(item.id)}
-                                                    title={t('Kaldır')}
-                                                >
-                                                    <X size={12} />
-                                                </button>
-                                            </span>
-                                        );
-                                    })
+                            <ChipInput
+                                items={productChipItems}
+                                delimiter="space"
+                                onChipCreate={handleChipCreate}
+                                onChipRemove={(chip) => handleRemoveSelectedItem(chip.id)}
+                                minHeight={220}
+                                placeholder={t(
+                                    'kampanya_urun_chip_placeholder',
+                                    'Ürün / üretici kodu yazıp Space ile ekleyin, liste yapıştırın veya sağ alttaki + ile seçin...'
                                 )}
-                            </div>
+                            />
                         ) : (
                             <DataTable
                                 columns={selectedValueColumns}
