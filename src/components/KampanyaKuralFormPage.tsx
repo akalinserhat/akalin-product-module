@@ -11,19 +11,21 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import httpClient from '../services/httpClient';
 import { KampanyaKuralDto } from '../dtos/KampanyalarDto';
-import { ListPlus, Info } from 'lucide-react';
+import { ListPlus, Info, Trash2, GitBranch, Check } from 'lucide-react';
 import {
     BaseCardPage,
-    BaseCard,
     BaseInput,
     BaseButton,
-    BaseSwitch,
     DateInput,
     FieldError,
     UrunGrupSeciciModal,
     TamsayiInput,
     BaseDropdownSecici,
-    OzellikTanimSeciciModal
+    OzellikTanimSeciciModal,
+    DataTable,
+    ActionMenu,
+    EkleFloatCircleButton,
+    type DataTableColumn
 } from '@akalin/ui';
 import UrunSeciciList from './UrunSeciciList';
 import KampanyaKuralDegerSeciciModal from './KampanyaKuralDegerSeciciModal';
@@ -84,6 +86,32 @@ const parseFeatureValue = (raw?: string): { ozellikTanimiId?: number; degerlerTe
 
 const normalizeSlotName = (name?: string | null): string =>
     (name || '').trim().toLocaleLowerCase('tr-TR');
+
+/**
+ * Mevcut seçili değerlerle yeni eklenen öğeleri ID bazında tekilleştirerek birleştirir.
+ */
+const mergeRuleSelectedItems = (currentRule: KampanyaKuralRow, incomingItems: any[]): { kuralDegeri: string; _selectedItems: any[] } => {
+    const existingItems = currentRule._selectedItems && currentRule._selectedItems.length > 0
+        ? currentRule._selectedItems
+        : (currentRule.kuralDegeri || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((val) => ({ id: val, name: val }));
+
+    const mergedMap = new Map<string, any>();
+    for (const item of existingItems) {
+        mergedMap.set(String(item.id), item);
+    }
+    for (const item of incomingItems) {
+        mergedMap.set(String(item.id), item);
+    }
+    const mergedItems = Array.from(mergedMap.values());
+    return {
+        kuralDegeri: mergedItems.map((item) => item.id).join(','),
+        _selectedItems: mergedItems
+    };
+};
 
 const buildUniqueDefaultSlotName = (
     existingRules: KampanyaKuralRow[],
@@ -250,16 +278,18 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
             return;
         }
 
-        const idArray = selectedItems.map((item) => item.id);
-        const kuralDegeri = idArray.join(',');
-
         const mockItems = selectedItems.map((item) => ({
             id: item.id,
-            name: item.ad || item.Ad || item.tanim || item.Tanim || item.adi || item.Adi || `#${item.id}`
+            code: item.kod || item.Kod || item.kodu || item.Kodu || undefined,
+            ureticiKodu: item.ureticiKodu || item.UreticiKodu || undefined,
+            name: item.ad || item.Ad || item.tanim || item.Tanim || item.adi || item.Adi || `#${item.id}`,
+            aciklama: item.aciklama || item.Aciklama || undefined
         }));
 
-        updateRule('kuralDegeri', kuralDegeri);
-        updateRule('_selectedItems', mockItems);
+        setRule((prev) => ({
+            ...prev,
+            ...mergeRuleSelectedItems(prev, mockItems)
+        }));
     };
 
     const kuralAlaniOptions = useMemo(
@@ -271,6 +301,126 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
         () => getKampanyaKuralAlaniTanimi(rule.kuralAlani),
         [rule.kuralAlani]
     );
+
+    const selectedValueRows = useMemo(() => {
+        if (rule._selectedItems && rule._selectedItems.length > 0) {
+            return rule._selectedItems;
+        }
+        const raw = (rule.kuralDegeri || '').trim();
+        if (!raw) return [];
+        if (Number(rule.kuralAlani) === 9 && raw.startsWith('{')) {
+            return [{ id: featureTanimId || raw, name: raw }];
+        }
+        return raw
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((val) => ({ id: val, name: val }));
+    }, [rule._selectedItems, rule.kuralDegeri, rule.kuralAlani, featureTanimId]);
+
+    const handleRemoveSelectedItem = useCallback((targetId: string | number) => {
+        if (Number(rule.kuralAlani) === 9) {
+            setFeatureTanimId(undefined);
+            setFeatureTanimAdi('');
+            setFeatureDegerText('');
+            setRule((prev) => ({ ...prev, kuralDegeri: '', _selectedItems: [] }));
+            return;
+        }
+        setRule((prev) => {
+            const currentItems = prev._selectedItems && prev._selectedItems.length > 0
+                ? prev._selectedItems
+                : (prev.kuralDegeri || '')
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean)
+                    .map((val) => ({ id: val, name: val }));
+            const nextItems = currentItems.filter((item) => String(item.id) !== String(targetId));
+            return {
+                ...prev,
+                _selectedItems: nextItems,
+                kuralDegeri: nextItems.map((item) => item.id).join(',')
+            };
+        });
+    }, [rule.kuralAlani]);
+
+    const handleOpenValueSelector = useCallback(() => {
+        const targetType = Number(rule.kuralAlani) || 2;
+        if (targetType === 1) {
+            try {
+                sessionStorage.setItem(kuralDraftKey, JSON.stringify({
+                    rule,
+                    featureTanimId,
+                    featureTanimAdi,
+                    featureDegerText,
+                    isOrBranch
+                }));
+            } catch {}
+            navigate(`${kuralBasePath}/urun-secim`, { state: location.state });
+            return;
+        }
+        setActiveModal({
+            type: targetType,
+            isMultiSelect: true
+        });
+    }, [rule, kuralDraftKey, featureTanimId, featureTanimAdi, featureDegerText, isOrBranch, navigate, kuralBasePath, location.state]);
+
+    const selectedValueColumns: DataTableColumn<any>[] = useMemo(() => {
+        const actionCol: DataTableColumn<any> = {
+            id: 'actions',
+            width: '60px',
+            align: 'right',
+            render: (row: any) => (
+                <ActionMenu
+                    actions={[
+                        {
+                            label: t('Kaldır'),
+                            icon: <Trash2 size={14} />,
+                            variant: 'danger',
+                            onClick: () => handleRemoveSelectedItem(row.id)
+                        }
+                    ]}
+                />
+            )
+        };
+
+        if (Number(rule.kuralAlani) === 1) {
+            return [
+                {
+                    id: 'urunKodu',
+                    header: t('Ürün Kodu'),
+                    width: '160px',
+                    render: (row: any) => row.code || row.kod || row.id
+                },
+                {
+                    id: 'ureticiKodu',
+                    header: t('Üretici Kodu'),
+                    width: '160px',
+                    render: (row: any) => row.ureticiKodu || '-'
+                },
+                {
+                    id: 'urunAciklama',
+                    header: t('Ürün Açıklama'),
+                    render: (row: any) => row.name || row.aciklama || '-'
+                },
+                actionCol
+            ];
+        }
+
+        return [
+            {
+                id: 'kodOrId',
+                header: t('Kod / ID'),
+                width: '140px',
+                render: (row: any) => row.code || row.id
+            },
+            {
+                id: 'deger',
+                header: selectedAlanTanimi ? t(selectedAlanTanimi.label) : t('Değer'),
+                accessor: 'name'
+            },
+            actionCol
+        ];
+    }, [rule.kuralAlani, selectedAlanTanimi, t, handleRemoveSelectedItem]);
 
     const kuralOperatoruOptions = useMemo(() => {
         const base = [
@@ -341,15 +491,16 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
         const handleProductSelectionConfirm = (selectedData: any) => {
             const selectedItems = Array.isArray(selectedData) ? selectedData : (selectedData ? [selectedData] : []);
             if (selectedItems.length > 0) {
-                const kuralDegeri = selectedItems.map((item) => item.id).join(',');
                 const mockItems = selectedItems.map((item) => ({
                     id: item.id,
-                    name: item.ad || item.Ad || item.tanim || item.Tanim || item.adi || item.Adi || `#${item.id}`
+                    code: item.kod || item.Kod || item.kodu || item.Kodu || undefined,
+                    ureticiKodu: item.ureticiKodu || item.UreticiKodu || undefined,
+                    name: item.ad || item.Ad || item.tanim || item.Tanim || item.adi || item.Adi || `#${item.id}`,
+                    aciklama: item.aciklama || item.Aciklama || undefined
                 }));
                 const updatedRule: KampanyaKuralRow = {
                     ...rule,
-                    kuralDegeri,
-                    _selectedItems: mockItems
+                    ...mergeRuleSelectedItems(rule, mockItems)
                 };
                 setRule(updatedRule);
                 try {
@@ -391,10 +542,26 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
             onSubmit={handleSubmit}
             isSaving={isSaving}
             enableAiAssistant={false}
+            minContentHeight={680}
+            extraDropdownActions={[
+                {
+                    label: t('kampanya_veya_dali_switch', 'Bu kuralı aynı slot içinde alternatif (VEYA / OR) dalı yap'),
+                    icon: isOrBranch ? <Check size={15} className="text-success" /> : <GitBranch size={15} />,
+                    badge: isOrBranch ? (
+                        <span className="text-11 font-semibold text-success">
+                            {t('Aktif', 'Aktif')}
+                        </span>
+                    ) : undefined,
+                    onClick: () => {
+                        const nextChecked = !isOrBranch;
+                        setIsOrBranch(nextChecked);
+                        updateRule('grupId', nextChecked ? (rule.grupId || generateGuid()) : undefined);
+                    }
+                }
+            ]}
         >
-            <BaseCard variant="elevated">
-                <div className="flex-col gap-16 p-16">
-                    {/* Slot & VEYA (OR) Yapılandırması */}
+            <div className="flex flex-col flex-1 min-h-0 w-full gap-16 p-16">
+                {/* Slot & VEYA (OR) Yapılandırması */}
                     <div className="form-grid">
                         <div>
                             <label className="form-field-label">
@@ -434,18 +601,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                             />
                             <FieldError error={slotAdiError} />
                         </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                        <BaseSwitch
-                            label={t('kampanya_veya_dali_switch', 'Bu kuralı aynı slot içinde alternatif (VEYA / OR) dalı yap')}
-                            checked={isOrBranch}
-                            onChange={(e) => {
-                                const checked = e.target.checked;
-                                setIsOrBranch(checked);
-                                updateRule('grupId', checked ? (rule.grupId || generateGuid()) : undefined);
-                            }}
-                        />
                     </div>
 
                     <div className="form-grid">
@@ -511,41 +666,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                             )}
                         </div>
 
-                        {(!selectedAlanTanimi ||
-                            selectedAlanTanimi.editorType === 'modal-group' ||
-                            selectedAlanTanimi.editorType === 'modal-product' ||
-                            selectedAlanTanimi.editorType === 'modal-list') && (
-                            <div className="flex items-center gap-8">
-                                <BaseButton
-                                    variant="secondary"
-                                    className="w-full"
-                                    icon={<ListPlus size={16} />}
-                                    onClick={() => {
-                                        const targetType = Number(rule.kuralAlani) || 2;
-                                        if (targetType === 1) {
-                                            try {
-                                                sessionStorage.setItem(kuralDraftKey, JSON.stringify({
-                                                    rule,
-                                                    featureTanimId,
-                                                    featureTanimAdi,
-                                                    featureDegerText,
-                                                    isOrBranch
-                                                }));
-                                            } catch {}
-                                            navigate(`${kuralBasePath}/urun-secim`, { state: location.state });
-                                            return;
-                                        }
-                                        setActiveModal({
-                                            type: targetType,
-                                            isMultiSelect: true
-                                        });
-                                    }}
-                                >
-                                    {rule.kuralDegeri ? t('Seçimleri Düzenle') : t('Değer Seç...')}
-                                </BaseButton>
-                            </div>
-                        )}
-
                         {selectedAlanTanimi?.editorType === 'modal-feature' && (
                             <div className="flex-col gap-12">
                                 <BaseButton
@@ -610,31 +730,30 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                         )}
                     </div>
 
-                    {isLoadingItems && (
-                        <div className="rule-selected-items-wrapper">
-                            <span className="chip-primary">
-                                {t('Yükleniyor...')}
-                            </span>
-                        </div>
-                    )}
-                    {!isLoadingItems && rule._selectedItems && rule._selectedItems.length > 0 && (
-                        <div className="rule-selected-items-wrapper">
-                            {rule._selectedItems.map((item, i) => (
-                                <span key={i} className="chip-primary">
-                                    {item.name}
-                                </span>
-                            ))}
-                        </div>
-                    )}
-                    {!isLoadingItems && rule.kuralDegeri && (!rule._selectedItems || rule._selectedItems.length === 0) && (
-                        <div className="rule-selected-items-wrapper">
-                            <span className="chip-primary">
-                                {rule.kuralDegeri.split(',').length} {t('Öğe Seçildi')}
-                            </span>
-                        </div>
-                    )}
-                </div>
-            </BaseCard>
+                    <div className="relative flex-1 flex flex-col w-full mt-8">
+                        <DataTable
+                            columns={selectedValueColumns}
+                            data={selectedValueRows}
+                            loading={isLoadingItems}
+                            keyExtractor={(item: any) => String(item.id)}
+                            pageSize={50}
+                            stickyActionColumn={false}
+                            showRowIndex={true}
+                            minHeight={260}
+                            emptyMessage={t('Henüz değer seçilmedi.')}
+                        />
+                        {(!selectedAlanTanimi ||
+                            selectedAlanTanimi.editorType === 'modal-group' ||
+                            selectedAlanTanimi.editorType === 'modal-product' ||
+                            selectedAlanTanimi.editorType === 'modal-list') && (
+                            <EkleFloatCircleButton
+                                onClick={handleOpenValueSelector}
+                                position="absolute-bottom-right"
+                                title={rule.kuralDegeri ? t('Seçimleri Düzenle') : t('Değer Ekle')}
+                            />
+                        )}
+                    </div>
+            </div>
 
             {/* Değer Seçici Modalları */}
             {activeModal?.type === 2 && (
@@ -665,8 +784,10 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                     onClose={() => setActiveModal(null)}
                     config={selectedAlanTanimi.listConfig}
                     onSelect={(selectedItems) => {
-                        updateRule('kuralDegeri', selectedItems.map((i) => i.id).join(','));
-                        updateRule('_selectedItems', selectedItems);
+                        setRule((prev) => ({
+                            ...prev,
+                            ...mergeRuleSelectedItems(prev, selectedItems)
+                        }));
                         setActiveModal(null);
                     }}
                 />
