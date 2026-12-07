@@ -883,6 +883,28 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             : null
     );
 
+    const countKeysWithErrors = useCallback(
+        (keys: string[]) => keys.filter((k) => Boolean(errors[k])).length,
+        [errors]
+    );
+
+    const stepErrorCounts = useMemo(() => ({
+        genel: countKeysWithErrors(['kodu', 'adi', 'kampanyaGrupId']),
+        birlesim: countKeysWithErrors(['birlestirilebilirKampanyaIdleri', 'birlestirilemezKampanyaIdleri', 'maksimumToplamIskontoOrani']),
+        katilim: countKeysWithErrors(['cariKatilimZamanAraligi', 'cariKatilimPeriyotSuresiGun', 'cariKatilimSiniriTuru', 'cariKatilimSayisi']),
+        kurallar: countKeysWithErrors(['kurallar']),
+        avantajlar: countKeysWithErrors([
+            'indirimHakedis',
+            'indirimTuru',
+            'aksiyonDegeri',
+            'hediyeUrunVeHizmetKartiId',
+            'hakedisTuru',
+            'fiyatFarkiBelgesiId',
+            'firmaHakEdisOrani',
+            'firmaHakEdisTutari'
+        ])
+    }), [countKeysWithErrors]);
+
     if (isKuralPopupOpen || isSepetKuraliRoute || isUrunSecimRoute) {
         return (
             <KampanyaKuralFormPage
@@ -934,6 +956,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                     id="genel-bilgiler"
                     title={t('auto_genel_bilgiler', 'Genel Bilgiler')}
                     onValidate={validateStep1}
+                    hasError={stepErrorCounts.genel > 0}
+                    errorCount={stepErrorCounts.genel}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-20">
                         <div className="text-secondary text-13">
@@ -1106,6 +1130,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                     id="birlesim-kurallari"
                     title={t('auto_birlesim_ve_strateji', 'Birleşim & Strateji')}
                     onValidate={validateStepBirlesim}
+                    hasError={stepErrorCounts.birlesim > 0}
+                    errorCount={stepErrorCounts.birlesim}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-20">
                         <div className="text-secondary text-13">
@@ -1293,6 +1319,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                     id="katilim-kosullari"
                     title={t('Cari Katılım Koşulları')}
                     onValidate={validateStep2}
+                    hasError={stepErrorCounts.katilim > 0}
+                    errorCount={stepErrorCounts.katilim}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-20">
                         <div className="text-secondary text-13">
@@ -1411,6 +1439,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                     id="sepet-kurallari"
                     title={t('Sepet ve Ürün Kuralları')}
                     onValidate={validateStep3}
+                    hasError={stepErrorCounts.kurallar > 0}
+                    errorCount={stepErrorCounts.kurallar}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-16">
                         <div className="flex justify-between items-center">
@@ -1462,6 +1492,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                     id="avantajlar-aksiyonlar"
                     title={t('auto_kampanya_avantajlari', 'Kampanya Avantajları & Aksiyonlar')}
                     onValidate={validateStep4}
+                    hasError={stepErrorCounts.avantajlar > 0}
+                    errorCount={stepErrorCounts.avantajlar}
                 >
                     <div className="wizard-step-body flex flex-col flex-1 w-full gap-20">
                         <div className="text-secondary text-13">
@@ -1710,6 +1742,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                                             clearError('fiyatFarkiBelgesiId');
                                                         }}
                                                         className={errors.fiyatFarkiBelgesiId ? 'is-invalid' : ''}
+                                                        error={errors.fiyatFarkiBelgesiId}
                                                     />
                                                 ) : (
                                                     localKampanya.hakedisTuru === 1 ? (
