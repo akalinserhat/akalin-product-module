@@ -533,8 +533,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             accessor: 'slotNo',
             render: (rule: any) => {
                 const slotNo = rule.slotNo && rule.slotNo > 0 ? rule.slotNo : 1;
-                const slotEtiketi = rule.slotAdi
-                    ? `${t('kampanya_slot', 'Slot')} ${slotNo}: ${rule.slotAdi}`
+                const slotEtiketi = rule.slotAdi?.trim()
+                    ? rule.slotAdi.trim()
                     : `${t('kampanya_slot', 'Slot')} ${slotNo}`;
                 return (
                     <div className="flex items-center gap-6 flex-wrap">
