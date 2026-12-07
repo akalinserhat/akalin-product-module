@@ -231,7 +231,12 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                 }
             }
 
-            if (initialData.kuralDegeri && (!initialData._selectedItems || initialData._selectedItems.length === 0)) {
+            const needsHasCardResolution =
+                Number(initialData.kuralAlani) === 1 &&
+                Array.isArray(initialData._selectedItems) &&
+                initialData._selectedItems.some((it: any) => it.hasCard === undefined);
+
+            if (initialData.kuralDegeri && (!initialData._selectedItems || initialData._selectedItems.length === 0 || needsHasCardResolution)) {
                 setIsLoadingItems(true);
                 resolveKuralSeciliOgeler(initialData.kuralAlani, initialData.kuralDegeri)
                     .then((validItems) => {
@@ -370,7 +375,7 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                 label: primaryCode,
                 subLabel: hasDistinctName ? item.name : undefined,
                 badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
-                status: isCarded ? 'primary' : 'warning',
+                status: 'primary',
                 tooltip: isCarded
                     ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
                     : t('kampanya_kartsiz_kod_ipucu', 'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.')
