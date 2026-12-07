@@ -27,6 +27,7 @@ import {
     DataTable,
     ActionMenu,
     EkleFloatCircleButton,
+    HarfDonusumu,
     type DataTableColumn,
     type ChipInputItem
 } from '@akalin/ui';
@@ -777,6 +778,7 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                             <ChipInput
                                 items={productChipItems}
                                 delimiter="space"
+                                harfDonusumu={HarfDonusumu.HepsiBuyuk}
                                 onChipCreate={handleChipCreate}
                                 onChipRemove={(chip) => handleRemoveSelectedItem(chip.id)}
                                 minHeight={220}
