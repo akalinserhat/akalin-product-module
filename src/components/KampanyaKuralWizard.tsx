@@ -446,7 +446,17 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         });
 
         if (kampanya && kampanya.kurallar && kampanya.kurallar.length > 0) {
-            const rulesToFetch = kampanya.kurallar.filter((r: any) => r.kuralDegeri && (!r._selectedItems || r._selectedItems.length === 0));
+            const rulesToFetch = kampanya.kurallar.filter((r: any) => {
+                if (!r.kuralDegeri) return false;
+                if (!r._selectedItems || r._selectedItems.length === 0) return true;
+                if (
+                    Number(r.kuralAlani) === 1 &&
+                    r._selectedItems.some((it: any) => it.ureticiKodu === undefined && it.hasCard === undefined)
+                ) {
+                    return true;
+                }
+                return false;
+            });
 
             if (rulesToFetch.length > 0) {
                 const fetchPromises = rulesToFetch.map(async (r: any) => {
@@ -516,6 +526,11 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
 
     const getDeger = useCallback((row: any) => {
         if (row._selectedItems && row._selectedItems.length > 0) {
+            if (Number(row.kuralAlani) === 1) {
+                return row._selectedItems
+                    .map((i: any) => (i.ureticiKodu && String(i.ureticiKodu).trim()) || i.code || i.name || i.id)
+                    .join(', ');
+            }
             return row._selectedItems.map((i: any) => i.name).join(', ');
         }
         if (!row.kuralDegeri) return '-';
