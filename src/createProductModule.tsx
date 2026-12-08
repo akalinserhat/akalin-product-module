@@ -218,6 +218,48 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
+        path: '/kampanyalar/yeni/kural/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/yeni',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Yeni Sepet Kuralı',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/:sepetKuralIndex',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Sepet Kuralı Düzenle',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/:sepetKuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/yeni/sepet-kurali/:sepetKuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
         path: '/kampanyalar/yeni/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
@@ -230,6 +272,48 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/yeni',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Yeni Sepet Kuralı',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Sepet Kuralı Düzenle',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
         path: '/kampanyalar/yeni/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
@@ -239,6 +323,12 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         path: '/kampanyalar/yeni/kural/urun-secim',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.olustur']
+      },
+      {
+        path: '/kampanyalar/yeni/kural/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
         requiredPermissions: ['urun.kart.urun.olustur']
       },
       {
@@ -266,6 +356,48 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/yeni',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Yeni Sepet Kuralı',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/:sepetKuralIndex',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Sepet Kuralı Düzenle',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/:sepetKuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/yeni/sepet-kurali/:sepetKuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/duzenle/:id/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
@@ -278,6 +410,48 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/yeni',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Yeni Sepet Kuralı',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Sepet Kuralı Düzenle',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/duzenle/:id/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
@@ -287,6 +461,12 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         path: '/kampanyalar/duzenle/:id/kural/urun-secim',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/duzenle/:id/kural/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
@@ -314,6 +494,12 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/:id/kural/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/:id/kural/:kuralIndex',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Kampanya Kuralı Düzenle',
@@ -326,6 +512,48 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {
+        path: '/kampanyalar/:id/kural/:kuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/yeni',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Yeni Sepet Kuralı',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/yeni/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/yeni/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Sepet Kuralı Düzenle',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/urun-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/:kuralIndex/sepet-kurali/:sepetKuralIndex/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
         path: '/kampanyalar/:id/kural',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Yeni Kampanya Kuralı',
@@ -335,6 +563,12 @@ export function createProductModule(options: CreateProductModuleOptions = {}): I
         path: '/kampanyalar/:id/kural/urun-secim',
         element: React.createElement(ConnectedKampanyaFormPage),
         title: 'Ürün ve Hizmet Seçimi',
+        requiredPermissions: ['urun.kart.urun.duzenle']
+      },
+      {
+        path: '/kampanyalar/:id/kural/deger-secim',
+        element: React.createElement(ConnectedKampanyaFormPage),
+        title: 'Değer Seçimi',
         requiredPermissions: ['urun.kart.urun.duzenle']
       },
       {

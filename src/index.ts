@@ -69,6 +69,7 @@ export { default as BshFiyatFarkiForm } from './components/BshFiyatFarkiForm';
 export { default as BshFiyatFarkiList } from './components/BshFiyatFarkiList';
 export { default as KampanyaForm } from './components/KampanyaForm';
 export { default as KampanyaKuralWizard } from './components/KampanyaKuralWizard';
+export { default as KampanyaKuralFormPage } from './components/KampanyaKuralFormPage';
 export { default as KampanyaKuralPopup } from './components/KampanyaKuralPopup';
 export { default as KampanyaAiModal } from './components/KampanyaAiModal';
 export { default as TopluFiyatGuncellemeModal } from './components/TopluFiyatGuncellemeModal';

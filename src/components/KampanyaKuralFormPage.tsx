@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import httpClient from '../services/httpClient';
 import { KampanyaKuralDto } from '../dtos/KampanyalarDto';
-import { ListPlus, Info, Trash2 } from 'lucide-react';
+import { ListPlus, Info, SlidersHorizontal } from 'lucide-react';
 import {
     BaseCardPage,
     BaseInput,
@@ -20,19 +20,13 @@ import {
     ChipInput,
     DateInput,
     FieldError,
-    UrunGrupSeciciModal,
     TamsayiInput,
     BaseDropdownSecici,
-    OzellikTanimSeciciModal,
-    DataTable,
-    ActionMenu,
-    EkleFloatCircleButton,
     HarfDonusumu,
-    type DataTableColumn,
     type ChipInputItem
 } from '@akalin/ui';
 import UrunSeciciList from './UrunSeciciList';
-import KampanyaKuralDegerSeciciModal from './KampanyaKuralDegerSeciciModal';
+import KampanyaKuralDegerSeciciList from './KampanyaKuralDegerSeciciList';
 import {
     getKampanyaKuralAlanlari,
     getKampanyaKuralAlaniTanimi,
@@ -149,7 +143,8 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
     const navigate = useNavigate();
     const location = useLocation();
     const isUrunSecimRoute = location.pathname.endsWith('/urun-secim');
-    const kuralBasePath = location.pathname.replace(/\/urun-secim$/, '');
+    const isDegerSecimRoute = location.pathname.endsWith('/deger-secim');
+    const kuralBasePath = location.pathname.replace(/\/(urun-secim|deger-secim)$/, '');
     const kuralDraftKey = `webakus_kampanya_kural_draft_${kuralBasePath}`;
 
     const savedDraft = useMemo(() => {
@@ -193,7 +188,6 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
 
     const [isLoadingItems, setIsLoadingItems] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [activeModal, setActiveModal] = useState<{ type: number; isMultiSelect: boolean } | null>(null);
 
     const clearKuralDraft = useCallback(() => {
         try {
@@ -355,113 +349,76 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
 
     const handleChipCreate = useCallback(async (tokens: string[]) => {
         if (tokens.length === 0) return;
-        const resolved = await resolveUrunKodlariForKural(tokens);
-        setRule((prev) => ({
-            ...prev,
-            ...mergeRuleSelectedItems(prev, resolved)
-        }));
-    }, [mergeRuleSelectedItems]);
+        if (selectedAlanTanimi?.editorType === 'modal-product') {
+            const resolved = await resolveUrunKodlariForKural(tokens);
+            setRule((prev) => ({
+                ...prev,
+                ...mergeRuleSelectedItems(prev, resolved)
+            }));
+            return;
+        }
+        if (selectedAlanTanimi?.listConfig?.sourceMode === 'product-distinct') {
+            const created = tokens.map((tok) => ({ id: tok, name: tok }));
+            setRule((prev) => ({
+                ...prev,
+                ...mergeRuleSelectedItems(prev, created)
+            }));
+        }
+    }, [mergeRuleSelectedItems, selectedAlanTanimi]);
 
-    const productChipItems: ChipInputItem[] = useMemo(() => {
-        return selectedValueRows.map((item: any) => {
-            const isCarded = item.hasCard !== false && (item.hasCard === true || /^\d+$/.test(String(item.id)));
-            const ureticiKodu = item.ureticiKodu && String(item.ureticiKodu).trim();
-            const primaryCode = ureticiKodu || item.code || String(item.id);
-            const hasDistinctName = Boolean(
-                item.name &&
-                String(item.name).trim() !== '' &&
-                String(item.name).trim().toLocaleLowerCase('tr-TR') !== String(primaryCode).trim().toLocaleLowerCase('tr-TR')
-            );
-            return {
-                id: item.id,
-                label: primaryCode,
-                badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
-                status: 'primary',
-                tooltip: isCarded
-                    ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
-                    : t('kampanya_kartsiz_kod_ipucu', 'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.')
-            };
-        });
-    }, [selectedValueRows, t]);
+    const chipItems: ChipInputItem[] = useMemo(() => {
+        if (selectedAlanTanimi?.editorType === 'modal-product') {
+            return selectedValueRows.map((item: any) => {
+                const isCarded = item.hasCard !== false && (item.hasCard === true || /^\d+$/.test(String(item.id)));
+                const ureticiKodu = item.ureticiKodu && String(item.ureticiKodu).trim();
+                const primaryCode = ureticiKodu || item.code || String(item.id);
+                const hasDistinctName = Boolean(
+                    item.name &&
+                    String(item.name).trim() !== '' &&
+                    String(item.name).trim().toLocaleLowerCase('tr-TR') !== String(primaryCode).trim().toLocaleLowerCase('tr-TR')
+                );
+                return {
+                    id: item.id,
+                    label: primaryCode,
+                    badge: isCarded ? t('kampanya_kartli', 'Kartlı') : t('kampanya_kartsiz', 'Kartsız'),
+                    status: 'primary',
+                    tooltip: isCarded
+                        ? `${primaryCode}${hasDistinctName ? ` — ${item.name}` : ''}`
+                        : t('kampanya_kartsiz_kod_ipucu', 'Ürün kartı açılmamış; kampanya üretici kodu üzerinden eşleşecektir.')
+                };
+            });
+        }
+
+        return selectedValueRows.map((item: any) => ({
+            id: item.id,
+            label: item.name || String(item.id),
+            status: 'primary'
+        }));
+    }, [selectedValueRows, selectedAlanTanimi, t]);
 
     const handleOpenValueSelector = useCallback(() => {
         const targetType = Number(rule.kuralAlani) || 2;
+        try {
+            sessionStorage.setItem(kuralDraftKey, JSON.stringify({
+                rule,
+                featureTanimId,
+                featureTanimAdi,
+                featureDegerText,
+                isOrBranch
+            }));
+        } catch {}
         if (targetType === 1) {
-            try {
-                sessionStorage.setItem(kuralDraftKey, JSON.stringify({
-                    rule,
-                    featureTanimId,
-                    featureTanimAdi,
-                    featureDegerText,
-                    isOrBranch
-                }));
-            } catch {}
             navigate(`${kuralBasePath}/urun-secim`, { state: location.state });
             return;
         }
-        setActiveModal({
-            type: targetType,
-            isMultiSelect: true
-        });
+        navigate(`${kuralBasePath}/deger-secim`, { state: location.state });
     }, [rule, kuralDraftKey, featureTanimId, featureTanimAdi, featureDegerText, isOrBranch, navigate, kuralBasePath, location.state]);
 
-    const selectedValueColumns: DataTableColumn<any>[] = useMemo(() => {
-        const actionCol: DataTableColumn<any> = {
-            id: 'actions',
-            width: '60px',
-            align: 'right',
-            render: (row: any) => (
-                <ActionMenu
-                    actions={[
-                        {
-                            label: t('Kaldır'),
-                            icon: <Trash2 size={14} />,
-                            variant: 'danger',
-                            onClick: () => handleRemoveSelectedItem(row.id)
-                        }
-                    ]}
-                />
-            )
-        };
-
-        if (Number(rule.kuralAlani) === 1) {
-            return [
-                {
-                    id: 'urunKodu',
-                    header: t('Ürün Kodu'),
-                    width: '160px',
-                    render: (row: any) => row.code || row.kod || row.id
-                },
-                {
-                    id: 'ureticiKodu',
-                    header: t('Üretici Kodu'),
-                    width: '160px',
-                    render: (row: any) => row.ureticiKodu || '-'
-                },
-                {
-                    id: 'urunAciklama',
-                    header: t('Ürün Açıklama'),
-                    render: (row: any) => row.name || row.aciklama || '-'
-                },
-                actionCol
-            ];
-        }
-
-        return [
-            {
-                id: 'kodOrId',
-                header: t('Kod / ID'),
-                width: '140px',
-                render: (row: any) => row.code || row.id
-            },
-            {
-                id: 'deger',
-                header: selectedAlanTanimi ? t(selectedAlanTanimi.label) : t('Değer'),
-                accessor: 'name'
-            },
-            actionCol
-        ];
-    }, [rule.kuralAlani, selectedAlanTanimi, t, handleRemoveSelectedItem]);
+    const isChipListEditor =
+        !selectedAlanTanimi ||
+        selectedAlanTanimi.editorType === 'modal-product' ||
+        selectedAlanTanimi.editorType === 'modal-group' ||
+        selectedAlanTanimi.editorType === 'modal-list';
 
     const kuralOperatoruOptions = useMemo(() => {
         const base = [
@@ -570,10 +527,80 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
         );
     }
 
+    if (isDegerSecimRoute && selectedAlanTanimi?.listConfig) {
+        const isFeatureSelect = selectedAlanTanimi.editorType === 'modal-feature';
+        const preselectedIds = isFeatureSelect
+            ? (featureTanimId ? [featureTanimId] : [])
+            : selectedValueRows.map((r: any) => r.id);
+
+        const handleDegerSelectionConfirm = (selectedItems: Array<{ id: string | number; name: string; code?: string }>) => {
+            if (isFeatureSelect) {
+                const first = selectedItems[0];
+                if (first) {
+                    const idNum = Number(first.id);
+                    const vals = featureDegerText.split(',').map((s) => s.trim()).filter(Boolean);
+                    const jsonVal = JSON.stringify({
+                        ozellikTanimiId: idNum || undefined,
+                        degerler: vals
+                    });
+                    const label = vals.length > 0 ? `${first.name}: ${vals.join(', ')}` : first.name;
+                    const updatedRule: KampanyaKuralRow = {
+                        ...rule,
+                        kuralDegeri: jsonVal,
+                        _selectedItems: [{ id: idNum || label, name: label }]
+                    };
+                    setFeatureTanimId(idNum);
+                    setFeatureTanimAdi(first.name);
+                    setRule(updatedRule);
+                    try {
+                        sessionStorage.setItem(kuralDraftKey, JSON.stringify({
+                            rule: updatedRule,
+                            featureTanimId: idNum,
+                            featureTanimAdi: first.name,
+                            featureDegerText,
+                            isOrBranch
+                        }));
+                    } catch {}
+                }
+                navigate(kuralBasePath, { state: location.state });
+                return;
+            }
+
+            const updatedRule: KampanyaKuralRow = {
+                ...rule,
+                ...mergeRuleSelectedItems(rule, selectedItems)
+            };
+            setRule(updatedRule);
+            try {
+                sessionStorage.setItem(kuralDraftKey, JSON.stringify({
+                    rule: updatedRule,
+                    featureTanimId,
+                    featureTanimAdi,
+                    featureDegerText,
+                    isOrBranch
+                }));
+            } catch {}
+            navigate(kuralBasePath, { state: location.state });
+        };
+
+        return (
+            <KampanyaKuralDegerSeciciList
+                config={selectedAlanTanimi.listConfig}
+                isMultiSelect={!isFeatureSelect}
+                selectedIds={preselectedIds}
+                onSelect={handleDegerSelectionConfirm}
+                onCancel={() => navigate(kuralBasePath, { state: location.state })}
+            />
+        );
+    }
+
     return (
         <BaseCardPage
             id="kampanyaKuralForm"
             asForm={true}
+            title={kampanyaAdi ? `${kampanyaAdi} — ${pageTitle}` : pageTitle}
+            subtitle={t('kampanya_sepet_kurali_alt_baslik', 'Sepet koşul alanı, operatör, bileşen slotu ve değer seçimlerini tanımlayın.')}
+            icon={<SlidersHorizontal size={20} />}
             pageTitle={pageTitle}
             recordTitle={kampanyaAdi ? `${kampanyaAdi} — ${pageTitle}` : pageTitle}
             subTrail={[
@@ -715,7 +742,7 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                                     variant="secondary"
                                     className="w-full"
                                     icon={<ListPlus size={16} />}
-                                    onClick={() => setActiveModal({ type: 9, isMultiSelect: false })}
+                                    onClick={handleOpenValueSelector}
                                 >
                                     {featureTanimAdi
                                         ? `${t('kampanya_secili_ozellik', 'Seçili Özellik')}: ${featureTanimAdi}`
@@ -773,83 +800,34 @@ const KampanyaKuralFormPage: React.FC<KampanyaKuralFormPageProps> = ({
                         )}
                     </div>
 
-                    <div className="relative flex-1 flex flex-col w-full mt-8">
-                        {selectedAlanTanimi?.editorType === 'modal-product' ? (
+                    {isChipListEditor && (
+                        <div className="flex-1 flex flex-col w-full mt-8">
                             <ChipInput
-                                items={productChipItems}
+                                items={chipItems}
                                 delimiter="space"
-                                harfDonusumu={HarfDonusumu.HepsiBuyuk}
+                                harfDonusumu={
+                                    selectedAlanTanimi?.editorType === 'modal-product' || selectedAlanTanimi?.listConfig?.distinctField === 'ureticiKodu'
+                                        ? HarfDonusumu.HepsiBuyuk
+                                        : undefined
+                                }
                                 onChipCreate={handleChipCreate}
                                 onChipRemove={(chip) => handleRemoveSelectedItem(chip.id)}
+                                showAddButton={true}
+                                onAddClick={handleOpenValueSelector}
+                                addButtonLabel={t('Ekle')}
+                                addButtonTitle={rule.kuralDegeri ? t('Seçimleri Düzenle') : t('Değer Ekle')}
                                 minHeight={220}
-                                placeholder={t(
-                                    'kampanya_urun_chip_placeholder',
-                                    'Ürün / üretici kodu yazıp Space ile ekleyin, liste yapıştırın veya sağ alttaki + ile seçin...'
-                                )}
+                                placeholder={
+                                    selectedAlanTanimi?.editorType === 'modal-product'
+                                        ? t('kampanya_urun_chip_placeholder', 'Ürün / üretici kodu yazıp Space ile ekleyin, liste yapıştırın veya sağ alttaki Ekle ile seçin...')
+                                        : selectedAlanTanimi?.listConfig?.sourceMode === 'product-distinct'
+                                            ? t('kampanya_metin_chip_placeholder', 'Değer yazıp Space ile ekleyin veya sağ alttaki Ekle ile listeden seçin...')
+                                            : t('kampanya_liste_chip_placeholder', 'Sağ alttaki Ekle butonuna tıklayarak listeden çoklu seçim yapın...')
+                                }
                             />
-                        ) : (
-                            <DataTable
-                                columns={selectedValueColumns}
-                                data={selectedValueRows}
-                                loading={isLoadingItems}
-                                keyExtractor={(item: any) => String(item.id)}
-                                pageSize={50}
-                                stickyActionColumn={false}
-                                showRowIndex={true}
-                                minHeight={260}
-                                emptyMessage={t('Henüz değer seçilmedi.')}
-                            />
-                        )}
-                        {(!selectedAlanTanimi ||
-                            selectedAlanTanimi.editorType === 'modal-group' ||
-                            selectedAlanTanimi.editorType === 'modal-product' ||
-                            selectedAlanTanimi.editorType === 'modal-list') && (
-                            <EkleFloatCircleButton
-                                onClick={handleOpenValueSelector}
-                                position="absolute-bottom-right"
-                                title={rule.kuralDegeri ? t('Seçimleri Düzenle') : t('Değer Ekle')}
-                            />
-                        )}
-                    </div>
+                        </div>
+                    )}
             </div>
-
-            {/* Değer Seçici Modalları */}
-            {activeModal?.type === 2 && (
-                <UrunGrupSeciciModal
-                    isOpen={true}
-                    onClose={() => setActiveModal(null)}
-                    isMultiSelect={activeModal.isMultiSelect}
-                    onSelect={(ids) => {
-                        handleSelectItems(ids, 2);
-                        setActiveModal(null);
-                    }}
-                />
-            )}
-            {activeModal?.type === 9 && (
-                <OzellikTanimSeciciModal
-                    isOpen={true}
-                    onClose={() => setActiveModal(null)}
-                    isMultiSelect={false}
-                    onSelect={(ids) => {
-                        handleSelectItems(ids, 9);
-                        setActiveModal(null);
-                    }}
-                />
-            )}
-            {activeModal && selectedAlanTanimi?.editorType === 'modal-list' && selectedAlanTanimi.listConfig && (
-                <KampanyaKuralDegerSeciciModal
-                    isOpen={true}
-                    onClose={() => setActiveModal(null)}
-                    config={selectedAlanTanimi.listConfig}
-                    onSelect={(selectedItems) => {
-                        setRule((prev) => ({
-                            ...prev,
-                            ...mergeRuleSelectedItems(prev, selectedItems)
-                        }));
-                        setActiveModal(null);
-                    }}
-                />
-            )}
         </BaseCardPage>
     );
 };

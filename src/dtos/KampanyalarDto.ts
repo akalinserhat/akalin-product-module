@@ -1,4 +1,3 @@
-
 export interface KampanyaKuralDto {
     id: number;
     kuralAlani: number;
@@ -8,6 +7,15 @@ export interface KampanyaKuralDto {
     kuralDegeri: string;
     gerekliMiktar: number;
     grupId?: string;
+    slotNo?: number;
+    slotAdi?: string;
+}
+
+export interface BshFiyatFarkiKampanyaGrubuDto {
+    kampanyaIsmi: string;
+    satirSayisi: number;
+    hakedisSonTarihi?: string;
+    hakedisYontemi?: number;
 }
 
 export interface KampanyaDto {
@@ -16,6 +24,13 @@ export interface KampanyaDto {
     kodu: string;
     adi: string;
     hakedisSonTarihi?: string;
+    baslangicTarihi?: string;
+    bitisTarihi?: string;
+    hakedisYontemi?: number;
+    aktivasyonTuru?: number;
+    aktivasyonAciklamasi?: string;
+    ayniFaturaZorunluMu?: boolean;
+    ayrilmisKalemTuketirMi?: boolean;
     toplamAdetSiniri?: number;
     birlesmeKurali: number;
     oncelik?: number;
@@ -26,6 +41,7 @@ export interface KampanyaDto {
     maksimumToplamIskontoOrani?: number;
     kampanyaGrupId?: number;
     kampanyaGrupAdi?: string;
+    kampanyaGrupSilindiMi?: boolean;
     birlestirilebilirKampanyaIdleri?: number[];
     birlestirilemezKampanyaIdleri?: number[];
     aksiyonTipi: number;
@@ -34,12 +50,16 @@ export interface KampanyaDto {
     kdvDahilMi?: boolean;
     hediyeUrunVeHizmetKartiId?: number;
     hediyeUrunVeHizmetAdi?: string;
+    hediyeAdayUrunKodlariJson?: string;
+    hediyeKargoSorumlusu?: number;
     firmaHakEdisOrani?: number;
     firmaHakEdisTutari?: number;
     firmaHakEdisKdvDahilMi?: boolean;
     indirimTuru?: number;
     hakedisTuru?: number;
     fiyatFarkiBelgesiId?: number;
+    fiyatFarkiBelgeNo?: string;
+    fiyatFarkiKampanyaIsmi?: string;
     cariKatilimSiniriTuru?: number;
     cariKatilimZamanAraligi?: number;
     cariKatilimPeriyotSuresiGun?: number;
@@ -84,6 +104,8 @@ export interface KampanyaKuralCreateDto {
     kuralDegeri: string;
     gerekliMiktar: number;
     grupId?: string;
+    slotNo?: number;
+    slotAdi?: string;
 }
 
 export interface KampanyaCreateDto {
@@ -91,6 +113,13 @@ export interface KampanyaCreateDto {
     kodu: string;
     adi: string;
     hakedisSonTarihi?: string;
+    baslangicTarihi?: string;
+    bitisTarihi?: string;
+    hakedisYontemi?: number;
+    aktivasyonTuru?: number;
+    aktivasyonAciklamasi?: string;
+    ayniFaturaZorunluMu?: boolean;
+    ayrilmisKalemTuketirMi?: boolean;
     toplamAdetSiniri?: number;
     birlesmeKurali: number;
     oncelik?: number;
@@ -104,9 +133,13 @@ export interface KampanyaCreateDto {
     aksiyonDegeri?: number;
     kdvDahilMi?: boolean;
     hediyeUrunVeHizmetKartiId?: number;
+    hediyeAdayUrunKodlariJson?: string;
+    hediyeKargoSorumlusu?: number;
     firmaHakEdisOrani?: number;
     firmaHakEdisTutari?: number;
     firmaHakEdisKdvDahilMi?: boolean;
+    fiyatFarkiBelgesiId?: number;
+    fiyatFarkiKampanyaIsmi?: string;
     cariKatilimSiniriTuru?: number;
     cariKatilimZamanAraligi?: number;
     cariKatilimPeriyotSuresiGun?: number;
@@ -140,6 +173,8 @@ export interface SiparisKampanyaAnalizRequestDto {
     cariId?: number;
     tarih?: string;
     kalemler: SiparisKampanyaKalemAnalizDto[];
+    manuelAktifKampanyaIdleri?: number[];
+    kuponKodu?: string;
 }
 
 export interface KampanyaKuralDurumuDto {
@@ -154,6 +189,8 @@ export interface KampanyaKuralDurumuDto {
     saglandiMi: boolean;
     aciklama: string;
     eksikAksiyon?: string;
+    slotNo?: number;
+    slotAdi?: string;
 }
 
 export interface KampanyaDegerlendirmeSonucuDto {
@@ -185,6 +222,22 @@ export interface KampanyaDegerlendirmeSonucuDto {
     saglanamayanNedenler: string[];
     nasilYararlanilirOnerileri: string[];
     ilerlemeYuzdesi: number;
+    kazanilanFirmaHakEdisKdvHaric?: number;
+    kazanilanFirmaHakEdisKdvDahil?: number;
+    fiyatFarkiBelgesiId?: number;
+    fiyatFarkiKampanyaIsmi?: string;
+    hakedisSonTarihi?: string;
+    hakedisYontemi?: number;
+    aktivasyonTuru?: number;
+    aktivasyonAciklamasi?: string;
+    aktivasyonBekliyorMu?: boolean;
+    hediyeKargoSorumlusu?: number;
+    secilenHediyeUrunKartiId?: number;
+    secilenHediyeUrunAdi?: string;
+    ayniFaturaZorunluMu?: boolean;
+    ayrilmisKalemTuketirMi?: boolean;
+    kapsananUrunKartiIdleri?: number[];
+    onerilenKombinasyondaMi?: boolean;
 }
 
 export interface SiparisKampanyaAnalizSonucuDto {
@@ -192,5 +245,9 @@ export interface SiparisKampanyaAnalizSonucuDto {
     uygulanamayanKampanyalar: KampanyaDegerlendirmeSonucuDto[];
     toplamAktifKampanyaSayisi: number;
     sepetTutari: number;
+    opsiyonelProgramKampanyalari?: KampanyaDegerlendirmeSonucuDto[];
+    onerilenToplamMusteriIndirimi?: number;
+    onerilenToplamFirmaHakEdisKdvHaric?: number;
+    onerilenToplamFirmaHakEdisKdvDahil?: number;
+    onerilenKampanyaIdleri?: number[];
 }
-

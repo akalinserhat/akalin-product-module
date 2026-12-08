@@ -42,7 +42,7 @@ const KampanyaForm: React.FC = () => {
     const kuralIndexMatch = location.pathname.match(/\/kural\/(\d+)(?:\/|$)/);
     const routeKuralIndex = kuralIndexMatch 
         ? parseInt(kuralIndexMatch[1], 10) 
-        : (/\/kural(?:\/yeni)?(?:\/urun-secim)?$/.test(location.pathname) ? -1 : null);
+        : (/\/kural(?:\/yeni)?(?:\/sepet-kurali(?:\/(?:yeni|\d+))?)?(?:\/(?:urun-secim|deger-secim))?$/.test(location.pathname) ? -1 : null);
 
     const isExcelImportRoute = location.pathname.endsWith('/excel-import');
     const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
@@ -837,7 +837,7 @@ const normalizeKampanyaAiData = (aiData: any) => {
                     return item.id ? String(item.id) : `new-${idx}`;
                 }}
                 pageSize={500}
-                stickyActionColumn={true}
+                stickyActionColumn={false}
                 enableColumnManagement={true}
                 enableColumnResize={true}
                 preferenceKey="kampanya-belgesi-grid"

@@ -34,6 +34,11 @@ export interface KuralListSourceConfig {
     valueField: string;
     labelField: string;
     columns: KuralListColumnSpec[];
+    treeMode?: {
+        parentField: string;
+        treeColumnId: string;
+        defaultExpandAll?: boolean;
+    };
 }
 
 export interface KampanyaKuralAlaniTanimi {
@@ -57,7 +62,25 @@ const URUN_GENEL_FIELD_META: Record<string, FieldMappingMeta> = {
     urunVeHizmetGrubuId: {
         id: 2,
         editorType: 'modal-group',
-        basePath: '/api/UrunVeHizmetGruplari'
+        basePath: '/api/UrunVeHizmetGruplari',
+        listConfig: {
+            sourceMode: 'api',
+            endpoint: '/api/UrunVeHizmetGruplari',
+            title: 'Ürün Grubu Seçimi',
+            searchPlaceholder: 'Grup kodu veya adı ara...',
+            emptyMessage: 'Ürün grubu bulunamadı.',
+            valueField: 'id',
+            labelField: 'ad',
+            columns: [
+                { accessor: 'ad', header: 'Ürün Grubu Adı' },
+                { accessor: 'kod', header: 'Grup Kodu', width: '140px' }
+            ],
+            treeMode: {
+                parentField: 'ustGrupId',
+                treeColumnId: 'ad',
+                defaultExpandAll: true
+            }
+        }
     },
     kod: {
         id: 1,
@@ -238,6 +261,19 @@ const URUN_OZELLIGI_TANIMI: KampanyaKuralAlaniTanimi = {
     label: 'Ürün Özelliği',
     editorType: 'modal-feature',
     basePath: '/api/OzellikTanimlari',
+    listConfig: {
+        sourceMode: 'api',
+        endpoint: '/api/OzellikTanimlari',
+        title: 'Ürün Özelliği Seçimi',
+        searchPlaceholder: 'Özellik adı ara...',
+        emptyMessage: 'Özellik tanımı bulunamadı.',
+        valueField: 'id',
+        labelField: 'ad',
+        columns: [
+            { accessor: 'kod', header: 'Kod', width: '140px' },
+            { accessor: 'ad', header: 'Özellik Adı' }
+        ]
+    }
 };
 
 /**

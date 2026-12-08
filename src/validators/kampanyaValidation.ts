@@ -1,9 +1,9 @@
 /**
  * Webakus - Ürün Yönetimi / Kampanya Formu Doğrulama Kuralları (kampanyaValidation.ts)
- * 
+ *
  * Başlıca Görevleri:
  * - Kampanya ve kural tanımları için alan kontrollerini ve hata mesajlarını saf (pure) fonksiyon olarak yönetmek
- * - İndirim, hakediş ve cari katılım koşullarının geçerliliğini doğrulamak
+ * - İndirim, koşullu hediye, oransal/sabit/fiyat-farkı hakediş ve cari katılım koşullarını doğrulamak
  */
 
 export interface KampanyaValidationOptions {
@@ -13,8 +13,8 @@ export interface KampanyaValidationOptions {
 }
 
 export const validateKampanya = (
-    localKampanya: any, 
-    isIndirimActive: boolean = true, 
+    localKampanya: any,
+    isIndirimActive: boolean = true,
     isHakedisActive: boolean = false,
     t: any = (k: string, d?: string) => d || k
 ): Record<string, string> => {
@@ -28,28 +28,44 @@ export const validateKampanya = (
         newErrors.adi = t('Kampanya adı zorunludur.');
     }
 
-    // Kurallar boş bırakıldığında kampanya tüm sepet için koşulsuz geçerlidir (ERP standardı)
-
     if (!isIndirimActive && !isHakedisActive) {
         newErrors.indirimHakedis = t('İndirim veya Hakedişten en az birini aktif etmelisiniz.');
     }
 
     if (isIndirimActive) {
-        if (!localKampanya?.indirimTuru) {
+        const indirimTuru = Number(localKampanya?.indirimTuru);
+        if (!indirimTuru) {
             newErrors.indirimTuru = t('İndirim türü seçmelisiniz.');
+        } else if (indirimTuru === 1 || indirimTuru === 2) {
+            if (!localKampanya?.aksiyonDegeri || Number(localKampanya.aksiyonDegeri) <= 0) {
+                newErrors.aksiyonDegeri = t('İndirim değeri girmelisiniz.');
+            }
+        } else if (indirimTuru === 3) {
+            if (!localKampanya?.hediyeUrunVeHizmetKartiId) {
+                newErrors.hediyeUrunVeHizmetKartiId = t('kampanya_hediye_urun_zorunlu', 'Hediye ürün seçmelisiniz.');
+            }
+        } else if (indirimTuru === 5) {
+            const hasAday = Boolean(localKampanya?.hediyeAdayUrunKodlariJson?.trim() || localKampanya?.hediyeUrunVeHizmetKartiId);
+            const hasAlt = Number(localKampanya?.aksiyonDegeri || 0) > 0;
+            if (!hasAday && !hasAlt) {
+                newErrors.aksiyonDegeri = t('kampanya_kosullu_hediye_zorunlu', 'Hediye aday model kodu veya alternatif indirim tutarı girmelisiniz.');
+            }
         }
-        if (!localKampanya?.aksiyonDegeri || Number(localKampanya.aksiyonDegeri) <= 0) {
-            newErrors.aksiyonDegeri = t('İndirim değeri girmelisiniz.');
-        }
+        // indirimTuru === 6 (Bilgilendirme / Garanti Promosyonu) tutar gerektirmez
     }
 
     if (isHakedisActive) {
-        if (!localKampanya?.hakedisTuru) {
+        const hakedisTuru = Number(localKampanya?.hakedisTuru);
+        if (!hakedisTuru) {
             newErrors.hakedisTuru = t('Hakediş türü seçmelisiniz.');
-        }
-        if (localKampanya?.hakedisTuru === 3) {
+        } else if (hakedisTuru === 3) {
             if (!localKampanya?.fiyatFarkiBelgesiId) {
                 newErrors.fiyatFarkiBelgesiId = t('Fiyat farkı belgesi seçmelisiniz.');
+            }
+        } else if (hakedisTuru === 1) {
+            const oran = Number(localKampanya?.firmaHakEdisOrani || 0);
+            if (!oran || oran <= 0 || oran > 100) {
+                newErrors.firmaHakEdisOrani = t('kampanya_hakedis_orani_hata', 'Hakediş oranı %1 ile %100 arasında olmalıdır.');
             }
         } else {
             if (!localKampanya?.firmaHakEdisTutari || Number(localKampanya.firmaHakEdisTutari) <= 0) {
@@ -61,17 +77,17 @@ export const validateKampanya = (
     // Cari Katılım Koşulları Validasyonu
     if (!localKampanya?.cariKatilimZamanAraligi) {
         newErrors.cariKatilimZamanAraligi = t('Yararlanma periyodu seçmelisiniz.');
-    } else if (localKampanya.cariKatilimZamanAraligi === 6) { // Belirli Bir Sürede (Gün)
+    } else if (localKampanya.cariKatilimZamanAraligi === 6) {
         if (!localKampanya?.cariKatilimPeriyotSuresiGun || Number(localKampanya.cariKatilimPeriyotSuresiGun) <= 0) {
-            newErrors.cariKatilimPeriyotSuresiGun = t('Periyot süresi 0\'dan büyük olmalıdır.');
+            newErrors.cariKatilimPeriyotSuresiGun = t("Periyot süresi 0'dan büyük olmalıdır.");
         }
     }
 
     if (!localKampanya?.cariKatilimSiniriTuru) {
         newErrors.cariKatilimSiniriTuru = t('Katılım sınırı seçmelisiniz.');
-    } else if (localKampanya.cariKatilimSiniriTuru === 2) { // Belirli Sayıda
+    } else if (localKampanya.cariKatilimSiniriTuru === 2) {
         if (!localKampanya?.cariKatilimSayisi || Number(localKampanya.cariKatilimSayisi) <= 0) {
-            newErrors.cariKatilimSayisi = t('Katılım sayısı 0\'dan büyük olmalıdır.');
+            newErrors.cariKatilimSayisi = t("Katılım sayısı 0'dan büyük olmalıdır.");
         }
     }
 
@@ -86,10 +102,7 @@ export const validateKampanya = (
             newErrors.birlestirilemezKampanyaIdleri = t('auto_blacklist_en_az_bir_secim', 'Seçilenler hariç birleştirilebilir kuralı için hariç tutulacak en az bir kampanya seçmelisiniz.');
         }
     }
-    if (localKampanya?.oncelik !== undefined && (Number(localKampanya.oncelik) < 1 || Number(localKampanya.oncelik) > 100)) {
-        newErrors.oncelik = t('auto_oncelik_araligi_hata', 'Öncelik değeri 1 ile 100 arasında olmalıdır.');
-    }
-    if (localKampanya?.maksimumToplamIskontoOrani !== undefined && (Number(localKampanya.maksimumToplamIskontoOrani) < 0 || Number(localKampanya.maksimumToplamIskontoOrani) > 100)) {
+    if (localKampanya?.maksimumToplamIskontoOrani !== undefined && localKampanya.maksimumToplamIskontoOrani !== '' && (Number(localKampanya.maksimumToplamIskontoOrani) < 0 || Number(localKampanya.maksimumToplamIskontoOrani) > 100)) {
         newErrors.maksimumToplamIskontoOrani = t('auto_maksimum_iskonto_hata', 'Maksimum iskonto tavanı %0 ile %100 arasında olmalıdır.');
     }
 
@@ -110,6 +123,27 @@ export const validateKampanyaBelgesiForm = (
     }
     if (!formData?.bitisTarihi) {
         newErrors.bitisTarihi = t('Zorunlu Alan');
+    }
+
+    return newErrors;
+};
+
+export const validateKampanyaGrup = (
+    grupData: { ad?: string; kod?: string },
+    t: any = (k: string, d?: string) => d || k
+): Record<string, string> => {
+    const newErrors: Record<string, string> = {};
+    const ad = (grupData?.ad || '').trim();
+    const kod = (grupData?.kod || '').trim();
+
+    if (!ad) {
+        newErrors.ad = t('kampanya_grup_adi_zorunlu', 'Grup adı zorunludur.');
+    } else if (ad.length > 150) {
+        newErrors.ad = t('kampanya_grup_adi_uzunluk', 'Grup adı en fazla 150 karakter olabilir.');
+    }
+
+    if (kod.length > 50) {
+        newErrors.kod = t('kampanya_grup_kodu_uzunluk', 'Grup kodu en fazla 50 karakter olabilir.');
     }
 
     return newErrors;

@@ -15,11 +15,11 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+    AlertDialog,
     BasitInput,
     IdOlusturucuInput,
     BaseWizardPage,
     WizardStep,
-    Modal,
     DataTable,
     ActionMenu,
     type Column,
@@ -30,6 +30,7 @@ import {
     DateRangeInput,
     BaseButton,
     BaseSwitch,
+    EkleFloatCircleButton,
     FieldError,
     FiyatFarkiSecici,
     BaseDropdownSecici,
@@ -37,7 +38,7 @@ import {
     useAdminValidation
 } from '@akalin/ui';
 import toast from 'react-hot-toast';
-import { validateKampanya } from '../validators/kampanyaValidation';
+import { validateKampanya, validateKampanyaGrup } from '../validators/kampanyaValidation';
 import { useMetadata } from '../context/MetadataContext';
 import { BshFiyatFarkiKampanyaGrubuDto, KampanyaDto, KampanyaGrupDto, KampanyaSecimItemDto } from '../dtos/KampanyalarDto';
 import { kampanyalarService } from '../services/KampanyalarService';
@@ -105,37 +106,63 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         return undefined;
     };
 
-    const [localKampanya, setLocalKampanya] = useState<Partial<KampanyaDto>>({
-        ...(kampanya || {}),
-        kodu: kampanya?.kodu || '',
-        adi: kampanya?.adi || '',
-        birlesmeKurali: kampanya?.birlesmeKurali || 1,
-        oncelik: kampanya?.oncelik || 50,
-        cakismaStratejisi: kampanya?.cakismaStratejisi || 1,
-        matrahTuru: kampanya?.matrahTuru || 1,
-        maksimumToplamIskontoOrani: kampanya?.maksimumToplamIskontoOrani,
-        kampanyaGrupId: kampanya?.kampanyaGrupId,
-        birlestirilebilirKampanyaIdleri: kampanya?.birlestirilebilirKampanyaIdleri || [],
-        birlestirilemezKampanyaIdleri: kampanya?.birlestirilemezKampanyaIdleri || [],
-        toplamAdetSiniri: kampanya?.toplamAdetSiniri,
-        hakedisSonTarihi: kampanya?.hakedisSonTarihi ? kampanya.hakedisSonTarihi.substring(0, 10) : '',
-        baslangicTarihi: kampanya?.baslangicTarihi ? kampanya.baslangicTarihi.substring(0, 10) : '',
-        bitisTarihi: kampanya?.bitisTarihi ? kampanya.bitisTarihi.substring(0, 10) : '',
-        hakedisYontemi: kampanya?.hakedisYontemi,
-        aktivasyonTuru: kampanya?.aktivasyonTuru || 1,
-        aktivasyonAciklamasi: kampanya?.aktivasyonAciklamasi || '',
-        ayniFaturaZorunluMu: kampanya?.ayniFaturaZorunluMu ?? false,
-        ayrilmisKalemTuketirMi: kampanya?.ayrilmisKalemTuketirMi ?? false,
-        hediyeKargoSorumlusu: kampanya?.hediyeKargoSorumlusu || 1,
-        hediyeAdayUrunKodlariJson: kampanya?.hediyeAdayUrunKodlariJson || '',
-        fiyatFarkiBelgesiId: kampanya?.fiyatFarkiBelgesiId,
-        fiyatFarkiKampanyaIsmi: kampanya?.fiyatFarkiKampanyaIsmi || '',
-        cariKatilimZamanAraligi: kampanya?.cariKatilimZamanAraligi || 5, // Varsayılan: Kampanya Süresince
-        cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 1,     // Varsayılan: Tek Sefer (BSH standardı)
-        indirimTuru: resolveInitialIndirimTuru(kampanya),
-        hakedisTuru: resolveInitialHakedisTuru(kampanya),
-        kdvDahilMi: kampanya?.kdvDahilMi ?? true,
-        firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true
+    const location = useLocation();
+    const navigate = useNavigate();
+    const isUrunSecimRoute = location.pathname.endsWith('/urun-secim') || location.pathname.endsWith('/deger-secim');
+    const sepetKuraliMatch = location.pathname.match(/\/sepet-kurali\/(yeni|\d+)(?:\/|$)/);
+    const isSepetKuraliRoute = Boolean(sepetKuraliMatch);
+    const routeSepetKuralIndex = sepetKuraliMatch && sepetKuraliMatch[1] !== 'yeni'
+        ? parseInt(sepetKuraliMatch[1], 10)
+        : null;
+    const wizardBasePath = location.pathname
+        .replace(/\/sepet-kurali.*$/, '')
+        .replace(/\/(urun-secim|deger-secim)$/, '');
+    const wizardDraftKey = `webakus_kampanya_wizard_draft_${wizardBasePath}`;
+    const savedWizardDraft = useMemo(() => {
+        try {
+            const raw = sessionStorage.getItem(wizardDraftKey);
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }, [wizardDraftKey]);
+
+    const [localKampanya, setLocalKampanya] = useState<Partial<KampanyaDto>>(() => {
+        if (savedWizardDraft?.localKampanya) {
+            return savedWizardDraft.localKampanya;
+        }
+        return {
+            ...(kampanya || {}),
+            kodu: kampanya?.kodu || '',
+            adi: kampanya?.adi || '',
+            birlesmeKurali: kampanya?.birlesmeKurali || 1,
+            oncelik: kampanya?.oncelik || 50,
+            cakismaStratejisi: kampanya?.cakismaStratejisi || 1,
+            matrahTuru: kampanya?.matrahTuru || 1,
+            maksimumToplamIskontoOrani: kampanya?.maksimumToplamIskontoOrani,
+            kampanyaGrupId: kampanya?.kampanyaGrupId,
+            birlestirilebilirKampanyaIdleri: kampanya?.birlestirilebilirKampanyaIdleri || [],
+            birlestirilemezKampanyaIdleri: kampanya?.birlestirilemezKampanyaIdleri || [],
+            toplamAdetSiniri: kampanya?.toplamAdetSiniri,
+            hakedisSonTarihi: kampanya?.hakedisSonTarihi ? kampanya.hakedisSonTarihi.substring(0, 10) : '',
+            baslangicTarihi: kampanya?.baslangicTarihi ? kampanya.baslangicTarihi.substring(0, 10) : '',
+            bitisTarihi: kampanya?.bitisTarihi ? kampanya.bitisTarihi.substring(0, 10) : '',
+            hakedisYontemi: kampanya?.hakedisYontemi,
+            aktivasyonTuru: kampanya?.aktivasyonTuru || 1,
+            aktivasyonAciklamasi: kampanya?.aktivasyonAciklamasi || '',
+            ayniFaturaZorunluMu: kampanya?.ayniFaturaZorunluMu ?? false,
+            ayrilmisKalemTuketirMi: kampanya?.ayrilmisKalemTuketirMi ?? false,
+            hediyeKargoSorumlusu: kampanya?.hediyeKargoSorumlusu || 1,
+            hediyeAdayUrunKodlariJson: kampanya?.hediyeAdayUrunKodlariJson || '',
+            fiyatFarkiBelgesiId: kampanya?.fiyatFarkiBelgesiId,
+            fiyatFarkiKampanyaIsmi: kampanya?.fiyatFarkiKampanyaIsmi || '',
+            cariKatilimZamanAraligi: kampanya?.cariKatilimZamanAraligi || 5, // Varsayılan: Kampanya Süresince
+            cariKatilimSiniriTuru: kampanya?.cariKatilimSiniriTuru || 1,     // Varsayılan: Tek Sefer (BSH standardı)
+            indirimTuru: resolveInitialIndirimTuru(kampanya),
+            hakedisTuru: resolveInitialHakedisTuru(kampanya),
+            kdvDahilMi: kampanya?.kdvDahilMi ?? true,
+            firmaHakEdisKdvDahilMi: kampanya?.firmaHakEdisKdvDahilMi ?? true
+        };
     });
 
     const [ffKampanyaGruplari, setFfKampanyaGruplari] = useState<BshFiyatFarkiKampanyaGrubuDto[]>([]);
@@ -146,23 +173,8 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const [selectedWhitelistId, setSelectedWhitelistId] = useState<string>('');
     const [selectedBlacklistId, setSelectedBlacklistId] = useState<string>('');
 
-    const [isCustomGrupModalOpen, setIsCustomGrupModalOpen] = useState(false);
-    const [customGrupAdi, setCustomGrupAdi] = useState('');
-    const [customGrupKodu, setCustomGrupKodu] = useState('');
-    const [customGrupTekilMi, setCustomGrupTekilMi] = useState(true);
-    const [isAddingGrup, setIsAddingGrup] = useState(false);
-
-    const location = useLocation();
-    const navigate = useNavigate();
-    const isUrunSecimRoute = location.pathname.endsWith('/urun-secim');
-    const sepetKuraliMatch = location.pathname.match(/\/sepet-kurali\/(yeni|\d+)(?:\/|$)/);
-    const isSepetKuraliRoute = Boolean(sepetKuraliMatch);
-    const routeSepetKuralIndex = sepetKuraliMatch && sepetKuraliMatch[1] !== 'yeni'
-        ? parseInt(sepetKuraliMatch[1], 10)
-        : null;
-    const wizardBasePath = location.pathname
-        .replace(/\/sepet-kurali.*$/, '')
-        .replace(/\/urun-secim$/, '');
+    const [deleteGrupTarget, setDeleteGrupTarget] = useState<KampanyaGrupDto | null>(null);
+    const [isDeletingGrup, setIsDeletingGrup] = useState(false);
     const [isKuralPopupOpen, setIsKuralPopupOpen] = useState(false);
     const [editingRule, setEditingRule] = useState<any>(null);
 
@@ -193,14 +205,39 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             });
         }
     }, [isSepetKuraliRoute, navigate, wizardBasePath, location.search, location.state]);
-    const [isIndirimActive, setIsIndirimActive] = useState<boolean>(
-        kampanya?.indirimTuru !== undefined && kampanya?.indirimTuru !== null
-            ? Number(kampanya.indirimTuru) > 0
-            : (kampanya?.aksiyonTipi ? [1, 2, 3, 5, 6].includes(kampanya.aksiyonTipi) : true)
+    const [isIndirimActive, setIsIndirimActive] = useState<boolean>(() =>
+        savedWizardDraft?.isIndirimActive !== undefined
+            ? Boolean(savedWizardDraft.isIndirimActive)
+            : (kampanya?.indirimTuru !== undefined && kampanya?.indirimTuru !== null
+                ? Number(kampanya.indirimTuru) > 0
+                : (kampanya?.aksiyonTipi ? [1, 2, 3, 5, 6].includes(kampanya.aksiyonTipi) : true))
     );
-    const [isHakedisActive, setIsHakedisActive] = useState<boolean>(
-        Boolean(resolveInitialHakedisTuru(kampanya))
+    const [isHakedisActive, setIsHakedisActive] = useState<boolean>(() =>
+        savedWizardDraft?.isHakedisActive !== undefined
+            ? Boolean(savedWizardDraft.isHakedisActive)
+            : Boolean(resolveInitialHakedisTuru(kampanya))
     );
+
+    const clearWizardDraft = useCallback(() => {
+        try {
+            sessionStorage.removeItem(wizardDraftKey);
+        } catch {}
+    }, [wizardDraftKey]);
+
+    const handleCloseWithCleanup = useCallback(() => {
+        clearWizardDraft();
+        onClose();
+    }, [clearWizardDraft, onClose]);
+
+    useEffect(() => {
+        try {
+            sessionStorage.setItem(wizardDraftKey, JSON.stringify({
+                localKampanya,
+                isIndirimActive,
+                isHakedisActive
+            }));
+        } catch {}
+    }, [wizardDraftKey, localKampanya, isIndirimActive, isHakedisActive]);
     const { errors, clearError, validate } = useAdminValidation();
 
     const hakedisYontemiOptions = useMemo(() => [
@@ -278,8 +315,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         { id: '4', label: t('auto_birlesme_kurali_4', 'Aynı Gruptakiler Hariç Birleştirilebilir (Farklı gruplarla birleşir, gruptan en fazla 1)') },
         { id: '5', label: t('auto_birlesme_kurali_5', 'Yalnızca Seçilenlerle Birleştirilebilir (Beyaz Liste / Whitelist)') },
         { id: '6', label: t('auto_birlesme_kurali_6', 'Seçilenler Hariç Birleştirilebilir (Kara Liste / Blacklist)') },
-        { id: '3', label: t('auto_birlesme_kurali_3', 'Hiçbiri İle Birleştirilemez (Tek Başına Geçerli / Standalone)') },
-        { id: '2', label: t('auto_birlesme_kurali_2', 'Sadece Tekil Kampanyalar İle Birleştirilebilir') }
+        { id: '3', label: t('auto_birlesme_kurali_3', 'Hiçbiri İle Birleştirilemez (Tek Başına Geçerli / Standalone)') }
     ], [t]);
 
     const cakismaStratejisiOptions = useMemo(() => [
@@ -292,13 +328,28 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         { id: '2', label: t('auto_matrah_2', 'Kademeli Net Fiyat Üzerinden (Önceki İndirim Sonrası Kalan Matrah)') }
     ], [t]);
 
-    const grupOptions = useMemo(() => [
-        { id: '', label: t('auto_grup_yok', 'Grup Yok / Bağımsız Kampanya') },
-        ...kampanyaGruplari.map(g => ({
+    const grupOptions = useMemo(() => {
+        const activeOptions = kampanyaGruplari.map(g => ({
             id: g.id.toString(),
-            label: `${g.ad}${g.ayniGruptanSadeceBiriMi ? ` (${t('auto_gruptan_en_fazla_bir', 'Aynı gruptan en fazla 1')})` : ''}`
-        }))
-    ], [kampanyaGruplari, t]);
+            label: g.ad,
+            onDelete: () => setDeleteGrupTarget(g),
+            deleteTitle: t('kampanya_grubu_sil', 'Grubu Sil')
+        }));
+
+        const currentGrupId = localKampanya.kampanyaGrupId;
+        if (currentGrupId && !kampanyaGruplari.some(g => g.id === currentGrupId)) {
+            const deletedLabel = localKampanya.kampanyaGrupAdi || t('silinmis_grup', 'Silinmiş Grup');
+            return [
+                {
+                    id: currentGrupId.toString(),
+                    label: `${deletedLabel} (${t('silinmis_grup', 'Silinmiş Grup')})`
+                },
+                ...activeOptions
+            ];
+        }
+
+        return activeOptions;
+    }, [kampanyaGruplari, localKampanya.kampanyaGrupId, localKampanya.kampanyaGrupAdi, t]);
 
     const availableWhitelistOptions = useMemo(() => {
         const selected = localKampanya.birlestirilebilirKampanyaIdleri || [];
@@ -368,30 +419,68 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
         }));
     }, []);
 
-    const handleCreateCustomGrup = useCallback(async () => {
-        const ad = customGrupAdi.trim();
-        if (!ad) return;
-        setIsAddingGrup(true);
+    const handleCreateCustomGrup = useCallback(async (rawAd: string) => {
+        const validationErrors = validateKampanyaGrup({ ad: rawAd }, t);
+        if (Object.keys(validationErrors).length > 0) {
+            const firstErr = validationErrors.ad || Object.values(validationErrors)[0];
+            toast.error(firstErr);
+            throw new Error(firstErr);
+        }
+
+        const ad = rawAd.trim();
         try {
-            const kod = (customGrupKodu.trim() || ad.toUpperCase().replace(/[^A-Z0-9]/g, '')).substring(0, 10) || 'GRP';
             const created = await kampanyalarService.createKampanyaGrup({
-                kod,
+                kod: '',
                 ad,
-                ayniGruptanSadeceBiriMi: customGrupTekilMi
+                ayniGruptanSadeceBiriMi: false
             });
             toast.success(t('auto_grup_olusturuldu', 'Kampanya grubu başarıyla oluşturuldu.'));
-            setKampanyaGruplari(prev => [...prev, created]);
-            setLocalKampanya(prev => ({ ...prev, kampanyaGrupId: created.id }));
-            setCustomGrupAdi('');
-            setCustomGrupKodu('');
-            setCustomGrupTekilMi(true);
-            setIsCustomGrupModalOpen(false);
+            setKampanyaGruplari(prev => [...prev, created].sort((a, b) => a.ad.localeCompare(b.ad, 'tr')));
+            setLocalKampanya(prev => ({
+                ...prev,
+                kampanyaGrupId: created.id,
+                kampanyaGrupAdi: created.ad,
+                kampanyaGrupSilindiMi: false
+            }));
         } catch (err: any) {
-            toast.error(err?.response?.data?.message || t('auto_grup_olusturma_hata', 'Kampanya grubu eklenirken bir hata oluştu.'));
-        } finally {
-            setIsAddingGrup(false);
+            const msg = err?.response?.data?.message || err?.message || t('auto_grup_olusturma_hata', 'Kampanya grubu eklenirken bir hata oluştu.');
+            toast.error(msg);
+            throw err;
         }
-    }, [customGrupAdi, customGrupKodu, customGrupTekilMi, t]);
+    }, [t]);
+
+    const handleConfirmDeleteGrup = useCallback(async () => {
+        if (!deleteGrupTarget || isDeletingGrup) return;
+        const target = deleteGrupTarget;
+        setIsDeletingGrup(true);
+        try {
+            await kampanyalarService.deleteKampanyaGrup(target.id);
+            setKampanyaGruplari(prev => prev.filter(g => g.id !== target.id));
+            setLocalKampanya(prev => {
+                if (prev.kampanyaGrupId !== target.id) return prev;
+                // Eğer bu kampanya veritabanında bu grupla kayıtlıysa geçmiş belgede görünmeye devam etmesi için koru
+                if (kampanya?.id && kampanya?.kampanyaGrupId === target.id) {
+                    return {
+                        ...prev,
+                        kampanyaGrupAdi: prev.kampanyaGrupAdi || target.ad,
+                        kampanyaGrupSilindiMi: true
+                    };
+                }
+                return {
+                    ...prev,
+                    kampanyaGrupId: undefined,
+                    kampanyaGrupAdi: undefined,
+                    kampanyaGrupSilindiMi: false
+                };
+            });
+            setDeleteGrupTarget(null);
+            toast.success(t('kampanya_grubu_silindi', 'Kampanya grubu silindi.'));
+        } catch (err: any) {
+            toast.error(err?.response?.data?.message || err?.message || t('kampanya_grubu_silinemedi', 'Kampanya grubu silinirken bir hata oluştu.'));
+        } finally {
+            setIsDeletingGrup(false);
+        }
+    }, [deleteGrupTarget, isDeletingGrup, kampanya?.id, kampanya?.kampanyaGrupId, t]);
 
     useEffect(() => {
         kampanyalarService.getKampanyaGruplari().then(res => {
@@ -406,6 +495,9 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
     const lastSyncedKampanyaKeyRef = React.useRef<string | null>(null);
 
     useEffect(() => {
+        if (savedWizardDraft?.localKampanya) {
+            return;
+        }
         const syncKey = kampanya?.id ? `id_${kampanya.id}` : `new_${kampanya?.kodu || ''}`;
         if (lastSyncedKampanyaKeyRef.current === syncKey) {
             return;
@@ -883,9 +975,10 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
             finalKampanya.aksiyonTipi = 4; // HakedisTutar
         }
 
+        clearWizardDraft();
         onSave(finalKampanya);
         onClose();
-    }, [validate, localKampanya, isIndirimActive, isHakedisActive, onSave, onClose, t]);
+    }, [validate, localKampanya, isIndirimActive, isHakedisActive, clearWizardDraft, onSave, onClose, t]);
 
     const subtitleSummary = useMemo(() => {
         if (isIndirimActive && localKampanya.aksiyonDegeri) {
@@ -953,7 +1046,7 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 subtitleRight={subtitleSummary}
                 icon={<Megaphone size={22} />}
                 showBackButton={true}
-                onClose={onClose}
+                onClose={handleCloseWithCleanup}
                 onFinish={handleSaveAction}
                 finishText={t('auto_kampanyayi_kaydet', 'Kampanyayı Kaydet')}
                 actions={!shouldHideActionMenu ? [
@@ -1034,21 +1127,26 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                                     value={localKampanya.kampanyaGrupId?.toString() || ''}
                                     onChange={(id: string) => {
                                         const val = id ? parseInt(id) : undefined;
-                                        setLocalKampanya({ ...localKampanya, kampanyaGrupId: val });
+                                        const matched = val ? kampanyaGruplari.find(g => g.id === val) : undefined;
+                                        setLocalKampanya(prev => ({
+                                            ...prev,
+                                            kampanyaGrupId: val,
+                                            kampanyaGrupAdi: matched
+                                                ? matched.ad
+                                                : (val && prev.kampanyaGrupId === val ? prev.kampanyaGrupAdi : undefined),
+                                            kampanyaGrupSilindiMi: matched
+                                                ? false
+                                                : (val && prev.kampanyaGrupId === val ? prev.kampanyaGrupSilindiMi : false)
+                                        }));
                                     }}
                                     options={grupOptions}
                                     placeholder={t('auto_kampanya_grubu_sec', 'Kampanya Grubu Seçiniz')}
+                                    emptyMessage={t('kampanya_grubu_bos', 'Henüz özel grup oluşturulmadı')}
                                     clearable={true}
-                                    extraAction={{
-                                        icon: <Plus size={14} />,
-                                        label: t('auto_yeni_ozel_grup_olustur', 'Yeni Özel Grup Oluştur...'),
-                                        onClick: () => {
-                                            setCustomGrupAdi('');
-                                            setCustomGrupKodu('');
-                                            setCustomGrupTekilMi(true);
-                                            setIsCustomGrupModalOpen(true);
-                                        }
-                                    }}
+                                    onCreateOption={handleCreateCustomGrup}
+                                    createOptionLabel={(text) => t('kampanya_grup_inline_olustur', '"{{ad}}" grubunu oluştur', { ad: text })}
+                                    createOptionActionLabel={t('auto_yeni_ozel_grup_olustur', 'Yeni Özel Grup Oluştur...')}
+                                    createOptionPlaceholder={t('kampanya_grup_inline_placeholder', 'Yeni grup adını yazıp Enter\'a basın...')}
                                 />
                             </div>
 
@@ -1470,21 +1568,13 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                             <div className="text-secondary text-13">
                                 {t('auto_sepet_kurallari_aciklama', 'Bu kampanyanın uygulanabilmesi için sepette aranacak ürün, kategori veya sepet tutarı kurallarını tanımlayınız.')}
                             </div>
-                            <div className="flex items-center gap-8 flex-shrink-0">
-                                {(localKampanya.kurallar || []).length > 0 && (
+                            {(localKampanya.kurallar || []).length > 0 && (
+                                <div className="flex items-center gap-8 flex-shrink-0">
                                     <span className="chip-primary text-12 font-medium">
                                         {(localKampanya.kurallar || []).length} {t('Kural')}
                                     </span>
-                                )}
-                                <BaseButton
-                                    variant="secondary"
-                                    className="btn-sm"
-                                    icon={<Plus size={15} />}
-                                    onClick={() => openRuleEditor()}
-                                >
-                                    {t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}
-                                </BaseButton>
-                            </div>
+                                </div>
+                            )}
                         </div>
 
                         {isHakedisActive && Number(localKampanya.hakedisTuru) === 3 && localKampanya.fiyatFarkiBelgesiId && (
@@ -1497,16 +1587,23 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                         )}
 
                         <FieldError error={errors.kurallar} />
-                        <DataTable
-                            columns={kuralColumns}
-                            data={localKampanya.kurallar || []}
-                            keyExtractor={(rule: any) => rule._uid || String(rule.id || Math.random())}
-                            onRowDoubleClick={(rule: any) => openRuleEditor(rule)}
-                            emptyMessage={t('auto_kural_bulunamadi', 'Bu kampanya için henüz bir koşul veya ürün kuralı tanımlanmadı. Kural tanımlanmadığında kampanya tüm ürünler için koşulsuz geçerli olur.')}
-                            pageSize={50}
-                            showRowIndex={false}
-                            stickyActionColumn={true}
-                        />
+                        <div className="relative flex-1 flex flex-col min-h-0 w-full">
+                            <DataTable
+                                columns={kuralColumns}
+                                data={localKampanya.kurallar || []}
+                                keyExtractor={(rule: any) => rule._uid || String(rule.id || Math.random())}
+                                onRowDoubleClick={(rule: any) => openRuleEditor(rule)}
+                                emptyMessage={t('auto_kural_bulunamadi', 'Bu kampanya için henüz bir koşul veya ürün kuralı tanımlanmadı. Kural tanımlanmadığında kampanya tüm ürünler için koşulsuz geçerli olur.')}
+                                pageSize={50}
+                                showRowIndex={false}
+                                stickyActionColumn={true}
+                            />
+                            <EkleFloatCircleButton
+                                onClick={() => openRuleEditor()}
+                                position="absolute-bottom-right"
+                                title={t('auto_yeni_kural_ekle', 'Yeni Kural Ekle')}
+                            />
+                        </div>
                     </div>
                 </WizardStep>
 
@@ -1867,101 +1964,22 @@ const KampanyaKuralWizard: React.FC<KampanyaKuralWizardProps> = ({
                 />
             )}
 
-            {/* Özel Kampanya Grubu Ekleme Modalı */}
-            {isCustomGrupModalOpen && (
-                <Modal
-                    isOpen={isCustomGrupModalOpen}
-                    onClose={() => {
-                        if (!isAddingGrup) {
-                            setIsCustomGrupModalOpen(false);
-                            setCustomGrupAdi('');
-                            setCustomGrupKodu('');
-                        }
-                    }}
-                    title={
-                        <div className="flex items-center gap-8">
-                            <Layers size={18} className="text-primary" />
-                            <span>{t('auto_yeni_kampanya_grubu', 'Yeni Kampanya Grubu / Ailesi')}</span>
-                        </div>
-                    }
-                    size="md"
-                    hideMaximize={true}
-                >
-                    <div className="flex flex-col p-20 gap-16">
-                        <div className="text-secondary text-12">
-                            {t('auto_ozel_grup_modal_aciklama', 'Benzer sepet veya paket kampanyalarını gruplayarak sepette yalnızca en avantajlı olanın uygulanmasını sağlayabilirsiniz.')}
-                        </div>
-
-                        <div className="flex flex-col gap-6">
-                            <label className="form-field-label m-0">
-                                {t('auto_grup_adi', 'Grup Adı')} <span className="text-danger">*</span>
-                            </label>
-                            <BasitInput
-                                value={customGrupAdi}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setCustomGrupAdi(val);
-                                    if (!customGrupKodu || customGrupKodu === customGrupAdi.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 10)) {
-                                        setCustomGrupKodu(val.toUpperCase().replace(/[^A-Z0-9]/g, '').substring(0, 10));
-                                    }
-                                }}
-                                placeholder={t('auto_ozel_grup_placeholder', 'Yeni grup adı (örn: Çeyiz Seti)...')}
-                                autoFocus
-                            />
-                        </div>
-
-                        <div className="flex flex-col gap-6">
-                            <label className="form-field-label m-0">
-                                {t('auto_grup_kodu', 'Grup Kodu')}
-                            </label>
-                            <BasitInput
-                                value={customGrupKodu}
-                                onChange={(e) => setCustomGrupKodu(e.target.value.toUpperCase())}
-                                placeholder={t('auto_grup_kodu_placeholder', 'Örn: CEYIZ, BEYAZESYA...')}
-                            />
-                        </div>
-
-                        <div className="flex items-center justify-between p-12 bg-surface rounded border border-border">
-                            <div className="flex flex-col gap-2">
-                                <span className="text-13 font-medium text-primary">
-                                    {t('auto_ayni_gruptan_tek_kampanya', 'Sepette Sadece Biri Geçerli Olsun')}
-                                </span>
-                                <span className="text-11 text-secondary">
-                                    {t('auto_ayni_gruptan_tek_kampanya_aciklama', 'Bu gruptaki kampanyalar birbiriyle çakışırsa yalnızca en avantajlı olan işletilir.')}
-                                </span>
-                            </div>
-                            <BaseSwitch
-                                checked={customGrupTekilMi}
-                                onChange={(e: any) => setCustomGrupTekilMi(typeof e === 'boolean' ? e : !!e?.target?.checked)}
-                            />
-                        </div>
-
-                        <div className="flex justify-end items-center gap-8 pt-12 border-t border-border mt-4">
-                            <button
-                                type="button"
-                                className="btn btn-secondary"
-                                disabled={isAddingGrup}
-                                onClick={() => {
-                                    setIsCustomGrupModalOpen(false);
-                                    setCustomGrupAdi('');
-                                    setCustomGrupKodu('');
-                                }}
-                            >
-                                {t('İptal')}
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-primary flex items-center gap-6"
-                                disabled={isAddingGrup || !customGrupAdi.trim()}
-                                onClick={handleCreateCustomGrup}
-                            >
-                                <Plus size={15} />
-                                <span>{isAddingGrup ? t('Kaydediliyor...') : t('auto_grubu_olustur', 'Grubu Oluştur')}</span>
-                            </button>
-                        </div>
-                    </div>
-                </Modal>
-            )}
+            <AlertDialog
+                isOpen={Boolean(deleteGrupTarget)}
+                onClose={() => {
+                    if (!isDeletingGrup) setDeleteGrupTarget(null);
+                }}
+                type="confirm"
+                title={t('kampanya_grubu_sil', 'Grubu Sil')}
+                message={t(
+                    'kampanya_grubu_sil_onay',
+                    "'{{ad}}' kampanya grubunu silmek istediğinize emin misiniz? Bu grup daha önceki kampanya belgelerinde kullanılmışsa o belgelerde görünmeye devam edecektir.",
+                    { ad: deleteGrupTarget?.ad || '' }
+                )}
+                onConfirm={handleConfirmDeleteGrup}
+                confirmText={t('Sil', 'Sil')}
+                cancelText={t('İptal', 'İptal')}
+            />
         </>
     );
 };

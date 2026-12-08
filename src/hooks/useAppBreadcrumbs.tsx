@@ -28,21 +28,25 @@ export interface UseAppBreadcrumbsOptions {
 }
 
 const submoduleMap: Record<string, { label: string; path: string }> = {
-  'UrunGruplari': { label: 'Ürün Grupları', path: '/ayarlar/sistem-ayarlari/UrunGruplari' },
-  'urun-gruplari': { label: 'Ürün Grupları', path: '/ayarlar/sistem-ayarlari/UrunGruplari' },
-  'HizmetGruplari': { label: 'Hizmet Grupları', path: '/ayarlar/sistem-ayarlari/HizmetGruplari' },
-  'hizmet-gruplari': { label: 'Hizmet Grupları', path: '/ayarlar/sistem-ayarlari/HizmetGruplari' },
+  'UrunVeHizmet': { label: 'Ürün ve Hizmet', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet' },
+  'urun-ve-hizmet': { label: 'Ürün ve Hizmet', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet' },
+  'UrunHizmetModulAyarlari': { label: 'urun_hizmet_modul_ayarlari_baslik', path: '/ayarlar/sistem-ayarlari/UrunHizmetModulAyarlari' },
+  'urun-hizmet-modul-ayarlari': { label: 'urun_hizmet_modul_ayarlari_baslik', path: '/ayarlar/sistem-ayarlari/UrunHizmetModulAyarlari' },
+  'UrunGruplari': { label: 'Ürün Grupları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=urun-gruplari' },
+  'urun-gruplari': { label: 'Ürün Grupları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=urun-gruplari' },
+  'HizmetGruplari': { label: 'Hizmet Grupları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=hizmet-gruplari' },
+  'hizmet-gruplari': { label: 'Hizmet Grupları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=hizmet-gruplari' },
   'VergiVeKDV': { label: 'Vergi ve KDV Ayarları', path: '/ayarlar/sistem-ayarlari/VergiVeKDV' },
   'VergiVeKdv': { label: 'Vergi ve KDV Ayarları', path: '/ayarlar/sistem-ayarlari/VergiVeKDV' },
   'vergi-ve-kdv': { label: 'Vergi ve KDV Ayarları', path: '/ayarlar/sistem-ayarlari/VergiVeKDV' },
   'ParaBirimleri': { label: 'Para Birimleri', path: '/ayarlar/sistem-ayarlari/ParaBirimleri' },
   'para-birimleri': { label: 'Para Birimleri', path: '/ayarlar/sistem-ayarlari/ParaBirimleri' },
-  'Markalar': { label: 'Markalar', path: '/ayarlar/sistem-ayarlari/Markalar' },
-  'markalar': { label: 'Markalar', path: '/ayarlar/sistem-ayarlari/Markalar' },
-  'Birimler': { label: 'Birimler', path: '/ayarlar/sistem-ayarlari/Birimler' },
-  'birimler': { label: 'Birimler', path: '/ayarlar/sistem-ayarlari/Birimler' },
-  'OzellikTanimlari': { label: 'Özellik Tanımları', path: '/ayarlar/sistem-ayarlari/OzellikTanimlari' },
-  'ozellik-tanimlari': { label: 'Özellik Tanımları', path: '/ayarlar/sistem-ayarlari/OzellikTanimlari' },
+  'Markalar': { label: 'Markalar', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=markalar' },
+  'markalar': { label: 'Markalar', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=markalar' },
+  'Birimler': { label: 'Birimler', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=birimler' },
+  'birimler': { label: 'Birimler', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=birimler' },
+  'OzellikTanimlari': { label: 'Özellik Tanımları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=ozellik-tanimlari' },
+  'ozellik-tanimlari': { label: 'Özellik Tanımları', path: '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=ozellik-tanimlari' },
   'Kullanicilar': { label: 'Kullanıcı ve Personel', path: '/ayarlar/sistem-ayarlari/Kullanicilar' },
   'kullanicilar': { label: 'Kullanıcı ve Personel', path: '/ayarlar/sistem-ayarlari/Kullanicilar' },
   'KullanicilarVePersonel': { label: 'Kullanıcı ve Personel', path: '/ayarlar/sistem-ayarlari/Kullanicilar' },
@@ -304,6 +308,15 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
               label = recordTitle;
               recordTitleUsed = true;
             } else if (known) {
+              if (['Markalar', 'markalar', 'UrunGruplari', 'urun-gruplari', 'HizmetGruplari', 'hizmet-gruplari', 'Birimler', 'birimler', 'OzellikTanimlari', 'ozellik-tanimlari'].includes(subSeg)) {
+                const urunVeHizmetLabel = t('Ürün ve Hizmet', 'Ürün ve Hizmet');
+                if (!items.some(it => it.label === urunVeHizmetLabel)) {
+                  items.push({
+                    label: urunVeHizmetLabel,
+                    onClick: () => navigate('/ayarlar/sistem-ayarlari/UrunVeHizmet')
+                  });
+                }
+              }
               label = t(known.label);
               redirectPath = known.path;
             } else if (subSeg === 'kural' || subSeg === 'kurallar') {
@@ -322,6 +335,8 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
               label = t('Cari Seçimi', 'Cari Seçimi');
             } else if (subSeg === 'urun-secim') {
               label = t('auto_urun_ve_hizmet_secimi', 'Ürün ve Hizmet Seçimi');
+            } else if (subSeg === 'deger-secim') {
+              label = t('Değer Seçimi', 'Değer Seçimi');
             } else if (!isNaN(Number(subSeg))) {
               label = `#${subSeg}`;
             } else {
@@ -391,6 +406,16 @@ export const useAppBreadcrumbs = (options?: UseAppBreadcrumbsOptions): Breadcrum
               label: sistemAyarlariLabel,
               onClick: () => navigate('/ayarlar/sistem-ayarlari')
             });
+          }
+
+          if (['Markalar', 'markalar', 'UrunGruplari', 'urun-gruplari', 'HizmetGruplari', 'hizmet-gruplari', 'Birimler', 'birimler', 'OzellikTanimlari', 'ozellik-tanimlari'].includes(seg)) {
+            const urunVeHizmetLabel = t('Ürün ve Hizmet', 'Ürün ve Hizmet');
+            if (!items.some(it => it.label === urunVeHizmetLabel)) {
+              items.push({
+                label: urunVeHizmetLabel,
+                onClick: () => navigate('/ayarlar/sistem-ayarlari/UrunVeHizmet')
+              });
+            }
           }
 
           label = t(knownSubmodule.label);

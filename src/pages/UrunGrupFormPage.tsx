@@ -48,7 +48,9 @@ const UrunGrupFormPage = () => {
   const [loading, setLoading] = useState<boolean>(() => !!(id && id !== 'yeni'));
   const [isSaving, setIsSaving] = useState(false);
 
-  const defaultReturnTo = (tur === 2 || initialData?.tur === 2) ? '/ayarlar/sistem-ayarlari/HizmetGruplari' : '/ayarlar/sistem-ayarlari/UrunGruplari';
+  const defaultReturnTo = (tur === 2 || initialData?.tur === 2)
+    ? '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=hizmet-gruplari'
+    : '/ayarlar/sistem-ayarlari/UrunVeHizmet?kategori=urun-gruplari';
   const returnTo = (location.state as any)?.returnTo || defaultReturnTo;
 
   useEffect(() => {

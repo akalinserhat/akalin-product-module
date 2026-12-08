@@ -8,7 +8,8 @@ import {
     KampanyaBelgesiCreateDto,
     KampanyaBelgesiUpdateDto,
     SiparisKampanyaAnalizRequestDto,
-    SiparisKampanyaAnalizSonucuDto
+    SiparisKampanyaAnalizSonucuDto,
+    BshFiyatFarkiKampanyaGrubuDto
 } from '../dtos/KampanyalarDto';
 
 class KampanyalarService extends BaseService<KampanyaBelgesiDto, KampanyaBelgesiCreateDto, KampanyaBelgesiUpdateDto> {
@@ -38,8 +39,17 @@ class KampanyalarService extends BaseService<KampanyaBelgesiDto, KampanyaBelgesi
         return response.data;
     }
 
+    async deleteKampanyaGrup(id: number): Promise<void> {
+        await httpClient.delete(`${this.basePath}/gruplar/${id}`);
+    }
+
     async siparisKampanyaAnalizi(request: SiparisKampanyaAnalizRequestDto): Promise<SiparisKampanyaAnalizSonucuDto> {
         const response = await httpClient.post<SiparisKampanyaAnalizSonucuDto>(`${this.basePath}/SiparisKampanyaAnalizi`, request);
+        return response.data;
+    }
+
+    async getFiyatFarkiKampanyaIsimleri(belgeId: number): Promise<BshFiyatFarkiKampanyaGrubuDto[]> {
+        const response = await httpClient.get<BshFiyatFarkiKampanyaGrubuDto[]>(`/api/BshFiyatFarki/${belgeId}/kampanya-isimleri`);
         return response.data;
     }
 
