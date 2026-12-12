@@ -1,3 +1,8 @@
+/**
+ * @file FiyatListeleri.tsx
+ * @description Operasyonel fiyat listesi belgelerini listeleyen BaseListPage ekranı.
+ */
+
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -39,13 +44,14 @@ const FiyatListeleri: React.FC = () => {
         {
             accessor: 'fiyatTuru',
             header: t('Fiyat Türü'),
-            width: '120px',
+            width: '140px',
             sortable: true,
             render: (row: any) => {
+                const turAdi = row.fiyatListesiTanimi?.fiyatTuruAdi;
+                if (turAdi) return t(turAdi, turAdi);
                 const tur = row.fiyatListesiTanimi?.fiyatTuru;
-                if (tur === 1) return t('Toptan');
-                if (tur === 2) return t('Alış');
-                if (tur === 3) return t('Perakende');
+                if (tur === 1) return t('Toptan', 'Toptan');
+                if (tur === 3) return t('Perakende', 'Perakende');
                 return '-';
             }
         }
